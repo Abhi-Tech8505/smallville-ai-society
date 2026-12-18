@@ -1,0 +1,4 @@
+ollama
+psycopg[binary]
+pgvector
+pytest

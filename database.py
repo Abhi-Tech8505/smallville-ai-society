@@ -1,0 +1,174 @@
+"""PostgreSQL persistence for agent_2 state and private memories."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import os
+from typing import Any, Sequence
+
+import psycopg
+from pgvector.psycopg import register_vector
+
+
+AGENT_ID = "agent_2"
+
+
+@dataclass(frozen=True)
+class MemoryRecord:
+    id: int
+    agent_id: str
+    memory_type: str
+    created_at: Any
+    text: str
+    importance: float
+    embedding: list[float] | None = None
+
+
+@dataclass(frozen=True)
+class MemoryDraft:
+    memory_type: str
+    text: str
+    importance: float
+    embedding: list[float]
+    agent_id: str = AGENT_ID
+
+
+class Database:
+    def __init__(self) -> None:
+        self.connection_settings = {
+            "host": os.getenv("DB_HOST", "localhost"),
+            "port": int(os.getenv("DB_PORT", "5432")),
+            "dbname": os.getenv("DB_NAME", "sv_agent_2"),
+            "user": os.getenv("DB_USER", "postgres"),
+            "password": os.getenv("DB_PASSWORD", ""),
+        }
+
+    def connect(self) -> psycopg.Connection[Any]:
+        connection = psycopg.connect(**self.connection_settings)
+        register_vector(connection)
+        return connection
+
+    def initialize(self) -> None:
+        with self.connect() as connection:
+            with connection.transaction():
+                connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS state (
+                        agent_id TEXT PRIMARY KEY,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        state JSONB NOT NULL
+                    )
+                    """
+                )
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS memories (
+                        id BIGSERIAL PRIMARY KEY,
+                        agent_id TEXT NOT NULL,
+                        memory_type TEXT NOT NULL,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        "text" TEXT NOT NULL,
+                        importance DOUBLE PRECISION NOT NULL
+                            CHECK (importance >= 0 AND importance <= 1),
+                        embedding VECTOR(384) NOT NULL
+                    )
+                    """
+                )
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS memories_agent_created_idx "
+                    "ON memories (agent_id, created_at DESC)"
+                )
+
+    def save_turn(self, state: dict[str, Any], memories: Sequence[MemoryDraft]) -> list[int]:
+        """Persist the state and all turn memories together or roll everything back."""
+        for draft in memories:
+            if draft.agent_id != AGENT_ID:
+                raise ValueError("Memory drafts must be scoped to agent_2.")
+            if len(draft.embedding) != 384:
+                raise ValueError("Memory embeddings must have exactly 384 dimensions.")
+        if state.get("agent_id") != AGENT_ID:
+            raise ValueError("State must be scoped to agent_2.")
+
+        inserted_ids: list[int] = []
+        with self.connect() as connection:
+            with connection.transaction():
+                connection.execute(
+                    """
+                    INSERT INTO state (agent_id, updated_at, state)
+                    VALUES (%s, NOW(), %s)
+                    ON CONFLICT (agent_id)
+                    DO UPDATE SET updated_at = EXCLUDED.updated_at, state = EXCLUDED.state
+                    """,
+                    (AGENT_ID, json.dumps(state)),
+                )
+                for draft in memories:
+                    row = connection.execute(
+                        """
+                        INSERT INTO memories
+                            (agent_id, memory_type, "text", importance, embedding)
+                        VALUES (%s, %s, %s, %s, %s)
+                        RETURNING id
+                        """,
+                        (
+                            AGENT_ID,
+                            draft.memory_type,
+                            draft.text,
+                            draft.importance,
+                            draft.embedding,
+                        ),
+                    ).fetchone()
+                    if row is None:
+                        raise RuntimeError("Memory insert did not return an ID.")
+                    inserted_ids.append(int(row[0]))
+        return inserted_ids
+
+    def search_memories(
+        self, query_embedding: list[float], limit: int = 3
+    ) -> list[MemoryRecord]:
+        if len(query_embedding) != 384:
+            raise ValueError("Query embeddings must have exactly 384 dimensions.")
+        if not 1 <= limit <= 3:
+            raise ValueError("Memory search limit must be between 1 and 3.")
+
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                WITH scored AS (
+                    SELECT
+                        id,
+                        agent_id,
+                        memory_type,
+                        created_at,
+                        "text",
+                        importance,
+                        embedding,
+                        1 - (embedding <=> %s) AS similarity,
+                        EXP(-GREATEST(
+                            EXTRACT(EPOCH FROM (NOW() - created_at)) / 86400.0,
+                            0
+                        ) / 30.0) AS recency
+                    FROM memories
+                    WHERE agent_id = 'agent_2'
+                )
+                SELECT id, agent_id, memory_type, created_at, "text", importance, embedding
+                FROM scored
+                ORDER BY (0.60 * similarity + 0.25 * recency + 0.15 * importance) DESC,
+                         created_at DESC, id DESC
+                LIMIT %s
+                """,
+                (query_embedding, limit),
+            ).fetchall()
+        return [
+            MemoryRecord(
+                id=int(row[0]),
+                agent_id=str(row[1]),
+                memory_type=str(row[2]),
+                created_at=row[3],
+                text=str(row[4]),
+                importance=float(row[5]),
+                embedding=list(row[6]) if row[6] is not None else None,
+            )
+            for row in rows
+        ]
