@@ -4,6 +4,8 @@ from dataclasses import asdict, replace
 from interactions import World
 from resources import ResourceManager
 from simulation import Cycle
+from survival import SurvivalRules, Vitals
+from crafting import Recipe, RECIPES
 
 
 def snapshot(world):
@@ -12,10 +14,12 @@ def snapshot(world):
     for e in world.entities.values():
         m = e.movement
         entities.append(dict(id=e.id, inventory=dict(e.inventory), inbox=list(e.inbox),
+                             survival=e.vitals(),
                              drunk=e.drunk, position=m.position, speed=m.speed,
                              path=list(m.path), progress=m.progress, facing=m.facing,
                              destination=m.destination, status=m.status))
-    return dict(version=1, grid=r.grid, intervals=r.rates,
+    return dict(version=2, rules=asdict(world.rules), grid=r.grid, intervals=r.rates,
+                recipes=[asdict(recipe) for recipe in world.recipes.values()],
                 quantities=[v.quantity for v in r._resources.values()],
                 timers=list(r._remaining.items()), entities=entities,
                 completed=sorted(world._completed), number=world._number,
@@ -24,19 +28,24 @@ def snapshot(world):
 
 
 def restore(data, history):
-    if data["version"] != 1:
+    if data["version"] not in (1,2):
         raise ValueError("Unsupported snapshot version")
     r = ResourceManager(data["grid"], data["intervals"])
     for pos, qty in zip(r._resources, data["quantities"], strict=True):
         r._resources[pos] = replace(r.at(pos), quantity=qty)
     r._remaining = {tuple(pos): count for pos,count in data["timers"]}
     spawns = [tuple(e["position"]) for e in data["entities"]]
-    world = World(r, spawns, Cycle(**data["cycle"]))
+    rules = SurvivalRules(**data["rules"]) if data["version"] == 2 else SurvivalRules()
+    recipes = [Recipe(**row) for row in data["recipes"]] if "recipes" in data else RECIPES
+    world = World(r, spawns, Cycle(**data["cycle"]), rules, recipes)
     for saved in data["entities"]:
         e = world.entities[saved["id"]]
         e.inventory.update(saved["inventory"])
         e.inbox.extend(map(tuple, saved["inbox"]))
         e.drunk = saved["drunk"]
+        if data["version"] == 2:
+            for name,value in Vitals(**saved["survival"]).vitals().items():
+                setattr(e,name,value)
         m = e.movement
         m.path.extend(map(tuple, saved["path"]))
         m.progress, m.speed = saved["progress"], saved["speed"]

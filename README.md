@@ -1,8 +1,8 @@
-# Smallville World · Day 7
+# Smallville World · Phase 2.3
 
 A local Python 3.12 world simulation with an optional Pygame window and PostgreSQL recovery. The 30 × 20 map uses 32 px tiles inside a 1280 × 688 window. Three test entities accept manual or scripted inputs. No external services other than local PostgreSQL are needed.
 
-![Database-backed desktop demonstration](day7.png)
+![Crafting menu with gathered materials](phase23_recipes.png)
 
 ## Windows setup
 
@@ -67,22 +67,125 @@ The desktop and headless commands use smallville_world by default. Add --test fo
 | Arrow keys | Move selected entity |
 | Right-click | Route via four-way A* to a tile or reachable neighbor of a blocked resource |
 | Hover | Inspect the highlighted logical tile and see whether the selected entity can interact |
-| C / D | Collect one item / drink water at hovered source |
+| C / D | Collect nearby resources / drink from adjacent water, no hover required |
+| K | Open or close crafting for the selected character |
+| [ and ] / Enter | Browse recipes / craft one item while the menu is open |
+| Shift+C / Shift+D | Require the exact hovered source |
 | I / T | Cycle inventory item / transfer one to hovered adjacent recipient |
+| E | Eat one selected apple or berry from the inventory |
+| R | Start resting while stationary or stop resting |
+| Tab | Switch between selected character vitals and terrain counts |
 | M | Deliver a test greeting to hovered recipient |
 | Left-click resource | Debug stock removal without inventory credit |
 | Header Run / Pause | Resume or freeze simulation while logging continues |
 | G / P | Toggle tile grid / route overlay |
 | Esc or close window | Save and exit |
 
-The inspector outlines an available resource in mint and an unavailable one in orange.
-Hover the source and press C to add one item to the selected entity's bag, or D to
-consume one unit of river water. The entity must be stationary on the source or
+Gold marks the selected entity and inventory slot. Mint corners mark accessible
+resources and blue corners mark available water. Orange marks an unavailable hovered
+tile. Press C or D while stationary. A valid hovered source takes priority, followed
+by the current tile, then north, west, east and south. D only considers water.
+The selected entity must be on the source or
 one horizontal or vertical tile away. The movement-blocked label refers to walking,
 so drinking from the adjacent riverbank is allowed. Left-click only removes stock
 for debugging. Resource tiles take priority under overlapping artwork. On meadow
 tiles, hovering a visible sprite or river edge selects its logical source. Navigation
 and recipient selection use the grid cell under the cursor.
+
+## Inventory and crafting
+
+Click **K Crafting** or press **K**. Select a row with the mouse or bracket keys,
+then click the craft button or press **Enter**. Ingredient numbers show available
+stock followed by the required quantity. The menu displays how many of each item
+the selected character owns and updates while the simulation runs. Use 1–3 to
+change characters. The menu does not pause time. Press K or click X to close it.
+
+| Item | Stone | Wood | Use |
+|---|---:|---:|---|
+| Stone Axe | 2 | 2 | Up to two wood per collection |
+| Stone Pickaxe | 3 | 2 | Up to two stone per collection |
+| Wooden Spear | 1 | 3 | Inventory and transfer only |
+| Campfire Kit | 2 | 3 | Inventory and transfer only |
+
+Crafting requires a stationary, conscious character who is not resting and a
+running world. One request makes one item. The selected character pays the entire
+cost. Missing ingredients or duplicate requests never remove inventory. Successful
+crafts are logged as `craft`. Rejections follow the existing interaction rules.
+Use I to select a crafted item and T to transfer it. No equipment slot is needed.
+The strongest matching tool in the collector's inventory applies automatically.
+Bonuses do not stack. Tools do not wear out.
+
+The UI calls the legacy inventory key `Log` **Wood**. Recipes use that same key.
+The registry in `crafting.py` accepts ordered Recipe definitions. Pass a sequence
+as `World(..., recipes=...)` to override it. New checkpoints include this ordered
+registry in the existing version 2 JSON snapshot. Older snapshots use the defaults.
+Raw and crafted items share the same inventory and PostgreSQL transaction.
+
+```python
+from interactions import World
+from resources import ResourceManager
+
+# A small headless example with adjacent wood and stone sources.
+world = World(ResourceManager([["Woodland", "Meadow", "Rock"]]), [(1, 0)])
+world.interact("logs", "E1", "collect", (0, 0), amount=2)
+world.interact("stone", "E1", "collect", (2, 0), amount=2)
+if world.craft_reason("E1", "Stone Axe") is None:
+    result = world.interact("make-axe", "E1", "craft", item="Stone Axe")
+    print(result.success, result.changes)
+world.interact("chop", "E1", "collect", (0, 0))
+print(world.observe("E1")["inventory"])
+```
+
+Omitting `amount` enables tool yield at the energy cost of one collection. The
+source loses exactly the quantity credited, capped by available stock. Supplying
+an explicit amount requests that exact quantity at the original per-unit cost.
+
+## Character survival
+
+Each character has separate needs. Select a character with 1, 2 or 3. Press C to collect
+fruit, I to select an inventory item and E to eat it. Drink from the river with D.
+Resting continues until R is pressed again, even at full energy. A resting character
+cannot move or initiate other interactions. Hunger and thirst keep increasing during
+rest. Pause freezes all survival progression and blocks actions.
+
+| Bar | Start | Meaning on the default 0–100 scale | Change per active simulation second or action |
+|---|---:|---|---|
+| Hunger | 20 | 0 full, 100 starving | +0.125/s, apple −25, berry −10 |
+| Thirst | 25 | 0 hydrated, 100 dehydrated | +0.25/s, drink −30 per unit |
+| Energy | 100 | 0 exhausted, 100 rested | −1 per completed tile, −2 per item collected, −1 per item transferred, +2/s resting |
+| Health | 100 | 0 incapacitated, 100 healthy | −0.125/s for prolonged hunger and −0.25/s for prolonged thirst |
+
+Each need at or above 80 has its own 60-tick grace period. Penalties start on
+the 61st consecutive severe tick and stack. Relief below 80 resets that need's timer.
+Energy and health warn at 20 or below. Energy bottoms out at zero without blocking
+access to food or water. Zero health cancels the route and rest, blocks movement
+and interactions, and leaves the character occupying its last completed tile.
+There is no automatic healing, revival or automatic action selection.
+
+Defaults live in survival.py. SurvivalRules.maximum sets the scale. Thresholds,
+starting needs, costs, relief and rates are percentages of that maximum.
+Timers count active simulation seconds. For a new headless world:
+
+```python
+from interactions import World
+from resources import ResourceManager
+from survival import SurvivalRules
+from terrain import make_map
+
+world = World(ResourceManager(make_map()), rules=SurvivalRules(grace_seconds=90))
+world.interact("pick", "E1", "collect", nearby=True)
+world.interact("snack", "E1", "eat", item="Berry")
+world.interact("rest", "E1", "rest")
+world.update(10)
+world.interact("wake", "E1", "rest")
+print(world.observe("E1")["survival"])
+```
+
+The world records actions, critical thresholds, damage onset, full recovery of
+energy and incapacitation. Normal per-second attribute changes live in the state
+snapshot. Version 2 snapshots store rules, four values, rest state and both timers.
+Version 1 saves receive initial values on load with no retroactive damage. The next
+checkpoint writes version 2 in the existing JSONB column. No SQL migration is needed.
 
 ## Architecture
 
@@ -142,6 +245,12 @@ world.update(2)
 world.interact("demo-3", "E1", "transfer", "E2", item="Berry", amount=1)
 world.interact("demo-4", "E1", "message", "E3", text="Hello")
 ```
+
+For proximity targeting without a display, call `world.accessible_resources("E1")`
+or `world.resource_target("E3", "drink")` to preview. Use
+`world.interact("pickup-2", "E1", "collect", nearby=True)` or
+`world.interact("drink-2", "E3", "drink", nearby=True)` to act. With
+`nearby=True`, a supplied tile is a preference. Explicit targeting remains the default.
 
 Use one unique request ID per intended action. Retry the same action with the same ID. Successful IDs are rejected on reuse, including after recovery. Physical interactions require stationary participants within one cardinal step. Messages can reach any other entity in the world.
 

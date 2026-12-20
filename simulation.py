@@ -75,7 +75,7 @@ class Simulation:
         t = min(1, max(0, t))
         return t*t*(3-2*t)
 
-    def advance(self, seconds, move, resources, emit):
+    def advance(self, seconds, move, resources, emit, on_tick=None):
         """Consume every elapsed interval, including ticks missed during slow frames."""
         if not isfinite(seconds) or seconds < 0:
             raise ValueError("Expected finite, nonnegative elapsed time")
@@ -89,6 +89,8 @@ class Simulation:
             if self._phase == self.STEPS:
                 self._phase = 0
                 self._tick(resources, emit)
+                if on_tick:
+                    on_tick()
             move(1 / self.STEPS)
 
     def _tick(self, resources, emit):

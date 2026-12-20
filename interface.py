@@ -1,20 +1,25 @@
 import pygame as pg
 
-from settings import WIDTH, HEADER, TILE, WINDOW, COLS, ROWS
+from settings import WIDTH, HEIGHT, HEADER, TILE, WINDOW, COLS, ROWS
 from rendering import COLORS, ICONS, sprite
 from terrain import SEED
 from walker import center
 from navigation import manhattan
+from resources import SOURCES
+from crafting import item_label
 
 WHITE = "#eff2f5"
 MUTED = "#9ba9bb"
 MINT = "#92e3b2"
 CARD = "#232933"
+GOLD = "#ffe283"
+WATER = "#82e6ff"
 
 
 class Panel:
     def __init__(self, counts, world):
         self.notice = None
+        self.show_terrain = False
         self.world = world
         self.resources = world.resources
         self.fonts = {n: pg.font.Font(pg.font.match_font("arial",bold=n in (12,19,21)), n)
@@ -31,15 +36,15 @@ class Panel:
         self.text("1-3   Select     Arrows   Move     Right click   Route     Esc   Exit",373,15,14)
         self.run_button = pg.Rect(1080,8,82,32)
         self.pause_button = pg.Rect(1172,8,94,32)
-        self.text("Terrain",984,70,21)
-        self.text(f"{sum(counts.values())} tiles",1256,76,14,MUTED,True)
+        self.text("Terrain",984,53,19)
+        self.text(f"{sum(counts.values())} tiles",1256,57,14,MUTED,True)
         start = 984
         for kind,color in COLORS.items():
             end = start + 272*counts[kind]/(COLS*ROWS)
-            self.static.fill(color,(round(start),116,round(end)-round(start),7))
+            self.static.fill(color,(round(start),80,round(end)-round(start),5))
             start = end
         for index,kind in enumerate(COLORS):
-            y = 132 + (index//2)*28
+            y = 89 + (index//2)*25
             x = 982 + (index%2)*146
             icon = pg.transform.scale(sprite(ICONS[kind]),(24,24))
             self.static.blit(icon,(x,y))
@@ -48,9 +53,13 @@ class Panel:
         self.text("WORLD EVENTS",984,311,12,MUTED)
         self.text("TILE INSPECTOR",984,410,12,MUTED)
         pg.draw.rect(self.static,CARD,(984,430,272,134),border_radius=10)
-        self.text("C   Collect      D   Drink      I   Cycle item",984,574,14,MINT)
-        self.text("T   Transfer       M   Send hello",984,597,14)
-        self.text("Left click   Debug collection",984,620,14)
+        self.text("C   Collect nearby",984,570,14,MINT)
+        self.text("D   Drink by water",1256,570,14,WATER,True)
+        self.text("E   Eat selected fruit",984,591,14,GOLD)
+        self.text("R   Rest / wake",1256,591,14,GOLD,True)
+        self.text("I   Cycle item    T   Transfer    M   Hello",984,612,14)
+        self.text("Left click   Debug only",984,632,14,MUTED)
+        self.text("Tab   Stats / terrain",1256,632,14,MUTED,True)
 
     def clock_click(self, point):
         if self.run_button.collidepoint(point):
@@ -82,12 +91,89 @@ class Panel:
             message = "Hover a resource first"
         label = "OK" if result.success else "Rejected"
         self.notice = (pg.time.get_ticks()+3500, f"{actor}  {label}   {message}", result.success)
+        entity = self.world.entities.get(actor)
+        self.anchor = center(entity.movement.location) if entity else (WIDTH//2, HEADER+100)
+
+    def floating_notice(self, screen):
+        if not self.notice:
+            return
+        end, message, ok = self.notice
+        age = pg.time.get_ticks() - (end-3500)
+        if age >= 2200:
+            return
+        color = MINT if ok else "#ffba86"
+        label = self.fonts[16].render(message,True,color)
+        x,y = self.anchor
+        offset = 60 + age//100
+        bubble = label.get_rect(center=(x,y-offset if y >= HEADER+100 else y+offset))
+        bubble.inflate_ip(22,12)
+        bubble.clamp_ip(pg.Rect(4,HEADER+4,WIDTH-8,HEIGHT-8))
+        pg.draw.rect(screen,"#142331",bubble,border_radius=7)
+        pg.draw.rect(screen,color,bubble,1,border_radius=7)
+        screen.blit(label,label.get_rect(center=bubble.center))
+
+    def accessible(self, screen, sources):
+        for source in sources:
+            x,y = center(source.position)
+            color = WATER if source.resource_type == "Water" else MINT
+            for dx in (-1,1):
+                for dy in (-1,1):
+                    corner = [(x+dx*6,y+dy*13),(x+dx*13,y+dy*13),(x+dx*13,y+dy*6)]
+                    pg.draw.lines(screen,"#142331",False,corner,5)
+                    pg.draw.lines(screen,color,False,corner,3)
+
+    def survival(self, screen, entity):
+        rules = self.world.rules
+        alert = "#ff877a"
+        warnings = entity.warnings(rules)
+        screen.fill("#191c23", (WIDTH,HEADER,WINDOW[0]-WIDTH,118))
+        self.text(f"{entity.id}   VITALS",984,54,12,GOLD,target=screen)
+        self.text(" / ".join(warnings) or "Stable",1256,54,12,
+                  alert if warnings else MUTED,True,screen)
+        for i,(label,value,color) in enumerate([
+            ("Hunger",entity.hunger,"#fbb562"), ("Thirst",entity.thirst,WATER),
+            ("Energy",entity.energy,GOLD), ("Health",entity.health,MINT)]):
+            y = 75 + i*22
+            critical = (value >= rules.points(rules.severe) if i < 2
+                        else value <= rules.points(rules.low))
+            if critical:
+                color = alert
+            self.text(label,984,y,14,color if critical else WHITE,target=screen)
+            pg.draw.rect(screen,"#36404e",(1046,y+5,169,9),border_radius=4)
+            length = round(169*value/rules.maximum)
+            if length:
+                pg.draw.rect(screen,color,(1046,y+5,length,9),border_radius=4)
+            number = "<1" if 0 < value < 1 else str(round(value))
+            self.text(number,1256,y,14,color,True,screen)
+
+    def inventory(self,screen,entity):
+        crafted = self.item in self.world.recipes
+        title = f"{self.item}   x {entity.inventory[self.item]}" if crafted else "INVENTORY"
+        self.text(title,984,236,12,GOLD if crafted else MUTED,target=screen)
+        self.text(f"Drank   {entity.drunk}",1256,234,14,WATER,True,screen)
+        for index,(_,item,_,_) in enumerate(SOURCES.values()):
+            rect = pg.Rect(984+index*55,255,51,48)
+            chosen = self.item == item
+            pg.draw.rect(screen,"#39352a" if chosen else CARD,rect,border_radius=6)
+            if chosen:
+                pg.draw.rect(screen,GOLD,rect,1,border_radius=6)
+            for value,size,y in [(item_label(item),12,267),(str(entity.inventory[item]),16,287)]:
+                color = GOLD if chosen else WHITE if entity.inventory[item] else MUTED
+                label = self.fonts[size].render(value,True,color)
+                screen.blit(label,label.get_rect(center=(rect.centerx,y)))
 
     def badge(self,screen,entity):
         x,y = center(entity.movement.location)
         y = y-34 if y >= HEADER+34 else y+14
         active = entity.id == self.active
-        pg.draw.rect(screen, MINT if active else CARD, (x-12,y,24,16), border_radius=4)
+        if active:
+            pg.draw.rect(screen,CARD,(x-17,y-2,34,20),border_radius=5)
+            pg.draw.rect(screen,GOLD,(x-15,y,30,16),border_radius=4)
+            dy = 1 if y < center(entity.movement.location)[1] else -1
+            edge = y+16 if dy == 1 else y
+            pg.draw.polygon(screen,GOLD,[(x-4,edge),(x+4,edge),(x,edge+dy*4)])
+        else:
+            pg.draw.rect(screen,CARD,(x-12,y,24,16),border_radius=4)
         self.text(entity.id,x-8,y,12,CARD if active else WHITE,target=screen)
 
     def text(self,value,x,y,size,color=WHITE,right=False,target=None):
@@ -100,28 +186,41 @@ class Panel:
         self.draw_clock(screen)
         self.text("G   Grid " + ("on" if lines else "off"),984,650,14,MUTED,target=screen)
         self.text("P   Path " + ("on" if overlay else "off"),1256,650,14,MUTED,True,screen)
-        color = "#ffba86" if movement.status in ("Blocked","Unreachable") else MINT
-        self.text(f"{self.active}   /   Navigation",984,218,16,MINT,target=screen)
-        self.text(movement.status,1256,219,14,color,True,screen)
-        for y,pos,title in [(243,movement.position,"Position"),(263,movement.destination,"Destination")]:
+        entity = self.world.entities[self.active]
+        if not self.show_terrain:
+            self.survival(screen,entity)
+        status = "Resting" if entity.resting else movement.status
+        color = "#ffba86" if status in ("Blocked","Unreachable","Incapacitated") else MINT
+        self.text(f"{self.active}   /   Selected",984,167,16,GOLD,target=screen)
+        self.text(status,1256,169,14,color,True,screen)
+        for y,pos,title in [(190,movement.position,"Position"),(210,movement.destination,"Destination")]:
             value = f"Col {pos[0]+1}   Row {pos[1]+1}" if pos else "-"
             self.text(title,984,y,14,MUTED,target=screen)
             self.text(value,1256,y,14,WHITE,True,screen)
-        entity = self.world.entities[self.active]
-        item = f"{self.item} x {entity.inventory[self.item]}" if self.item else "Empty"
-        self.text(f"Bag   {item}",984,283,14,MINT,target=screen)
-        self.text(f"Drank   {entity.drunk}",1256,283,14,MUTED,True,screen)
+        self.inventory(screen,entity)
+        sources = self.world.accessible_resources(self.active)
+        self.accessible(screen,sources)
+        self.text(f"{len(sources)} in reach",1256,408,14,MINT,True,screen)
         for i,event in enumerate(list(self.world.events)[-4:]):
             y = 330 + i*19
             self.text(event.world_time,984,y,14,MUTED,target=screen)
             self.text(event.actor,1030,y,14,MINT,target=screen)
-            color = "#ffba86" if event.action == "rejected" else WHITE
+            color = "#ffba86" if event.action in ("rejected","survival") else WHITE
             self.text(event.text[:23],1076,y,14,color,target=screen)
         if self.notice and pg.time.get_ticks() < self.notice[0]:
             _,message,ok = self.notice
             self.text(message,998,539,14,MINT if ok else "#ffba86",target=screen)
+        if selected is None and sources:
+            selected = sources[0].position
+        hint = "Move next to a resource to use it"
+        if entity.incapacitated:
+            hint = "Incapacitated. Select another entity."
+        elif entity.resting:
+            hint = "Press R to stop resting"
+        elif sources:
+            hint = f"C   Collect {sources[0].item_name}"
         if selected is None:
-            self.text("Hover over a tile to inspect it",1004,484,16,MUTED,target=screen)
+            self.text(hint,998,484,16,MUTED,target=screen)
             return
         x,y = selected
         kind = grid[y][x]
@@ -134,7 +233,7 @@ class Panel:
         outline = WHITE
         if resource:
             self.text(resource.id,1242,463,14,MUTED,True,screen)
-            self.text(f"{resource.resource_type}  /  {resource.item_name}",998,486,16,target=screen)
+            self.text(f"{resource.resource_type}  /  {item_label(resource.item_name)}",998,486,16,target=screen)
             stock = f"{resource.quantity} / {resource.max_quantity}"
             self.text(stock,1242,484,19,"#ffba86" if resource.depleted else MINT,True,screen)
             reason = self.world.resource_reason(self.active,"collect",selected)
@@ -146,10 +245,10 @@ class Panel:
             ready = "Ready   C Collect"
             if resource.resource_type == "Water":
                 ready += "   /   D Drink"
-            outline = "#ffba86" if reason else MINT
+            outline = "#ffba86" if reason else WATER if resource.resource_type == "Water" else MINT
             self.text(f"{self.active}   {reason or ready}",998,512,14,outline,target=screen)
         else:
-            self.text("Hover a resource to collect or drink",998,496,14,MUTED,target=screen)
+            self.text(hint,998,496,14,MUTED,target=screen)
         rect = pg.Rect(x*TILE,HEADER+y*TILE,TILE,TILE)
         pg.draw.rect(screen,"#142331",rect,4)
         pg.draw.rect(screen,outline,rect.inflate(-2,-2),2)

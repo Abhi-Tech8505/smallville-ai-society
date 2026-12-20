@@ -4,8 +4,11 @@ from dataclasses import dataclass, field
 
 from navigation import Movement, find_path, manhattan, neighbors
 from simulation import Simulation
+from survival import SurvivalRules, Vitals
+from crafting import RECIPES, harvest_units, item_label, registry
 
 SPAWNS = ((3, 15), (5, 12), (11, 10))
+DEFAULT_AMOUNT = object()
 
 
 @dataclass(frozen=True)
@@ -28,7 +31,7 @@ class Result:
 
 
 @dataclass
-class Entity:
+class Entity(Vitals):
     id: str
     movement: Movement
     inventory: Counter = field(default_factory=Counter)
@@ -38,6 +41,9 @@ class Entity:
     @property
     def position(self):
         return self.movement.position
+
+    def mobile(self):
+        return not (self.resting or self.incapacitated)
 
 
 class Occupancy:
@@ -65,7 +71,9 @@ class Occupancy:
 
 
 class World:
-    def __init__(self, resources, spawns=SPAWNS, cycle=None):
+    def __init__(self, resources, spawns=SPAWNS, cycle=None, rules=None, recipes=RECIPES):
+        self.recipes = registry(recipes)
+        self.rules = rules or SurvivalRules()
         self.clock = Simulation() if cycle is None else Simulation(cycle)
         self.resources = resources
         self.entities = {}
@@ -78,7 +86,12 @@ class World:
             view = Occupancy(self, key)
             if not view.is_walkable(pos) or find_path(resources, spawns[0], pos) is None:
                 raise ValueError("Spawn must be free, walkable and connected")
-            self.entities[key] = Entity(key, Movement(view, pos))
+            entity = Entity(key, Movement(view, pos),
+                            hunger=self.rules.points(self.rules.initial_hunger),
+                            thirst=self.rules.points(self.rules.initial_thirst),
+                            energy=self.rules.maximum, health=self.rules.maximum)
+            entity.movement.can_move = entity.mobile
+            self.entities[key] = entity
         self._event("spawn", "World", f"{len(self.entities)} entities ready")
 
     def _event(self, action, actor, text):
@@ -91,14 +104,24 @@ class World:
         return event
 
     def update(self, seconds):
-        self.clock.advance(seconds, self._move, self.resources, self._event)
+        self.clock.advance(seconds, self._move, self.resources, self._event, self._survival)
+
+    def _survival(self):
+        for entity in self.entities.values():
+            for notice in entity.tick_survival(self.rules):
+                self._event("survival", entity.id, notice)
+            if entity.incapacitated and entity.movement.status != "Incapacitated":
+                entity.movement.stop("Incapacitated")
 
     def _move(self, seconds):
         for entity in self.entities.values():
             motion = entity.movement
-            moving = bool(motion.path)
-            motion.update(seconds)
-            if moving and not motion.path:
+            if not motion.path:
+                continue
+            steps = motion.update(seconds)
+            if steps and entity.spend(self.rules, steps*self.rules.walk_cost):
+                self._event("survival",entity.id,"Low energy")
+            if not motion.path:
                 self._event("move", entity.id, motion.status)
 
     def nearby_resources(self, actor, radius=3):
@@ -121,9 +144,30 @@ class World:
         if type(radius) is not int or radius < 0:
             raise ValueError("Expected a nonnegative integer radius")
         return dict(position=self.entities[actor].position,
+                    inventory=dict(self.entities[actor].inventory),
+                    survival=self.entities[actor].vitals(),
                     resources=self.nearby_resources(actor, radius),
                     entities=self.nearby_entities(actor, radius),
                     walkable=self.walkable_neighbors(actor))
+
+    def accessible_resources(self, actor, action="collect", amount=1):
+        """Eligible sources in distance order, then row and column. No side effects."""
+        if action not in ("collect", "drink"):
+            raise ValueError("Expected collect or drink")
+        if not isinstance(actor, str) or actor not in self.entities:
+            return ()
+        origin = self.entities[actor].position
+        candidates = (r for r in self.nearby_resources(actor, 1)
+                      if self.resource_reason(actor, action, r.position, amount) is None)
+        return tuple(sorted(candidates, key=lambda r: manhattan(origin, r.position)))
+
+    def resource_target(self, actor, action, preferred=None, amount=1):
+        """Prefer an eligible explicit tile, otherwise use the nearest valid source."""
+        eligible = self.accessible_resources(actor, action, amount)
+        if not eligible:
+            return None
+        return next((r.position for r in eligible if r.position == preferred),
+                    eligible[0].position)
 
     def resource_reason(self, actor, action, target, amount=1):
         """Read-only preview shared with collection and drinking."""
@@ -133,6 +177,10 @@ class World:
             return "Unknown entity"
         if type(amount) is not int or amount <= 0:
             return "Invalid quantity"
+        if self.entities[actor].incapacitated:
+            return "Incapacitated"
+        if self.entities[actor].resting:
+            return "Stop resting first"
         source = self.resources.at(target)
         if source is None:
             return "No resource"
@@ -147,8 +195,31 @@ class World:
             return "Insufficient stock"
         return None
 
-    def interact(self, request_id, actor, action, target, *, amount=1, item=None, text=None):
-        """One command per unique request ID. Targets are tiles or recipient IDs."""
+    def craft_reason(self, actor, item):
+        """Return the first blocking condition for the menu and the command API."""
+        if not self.clock.running:
+            return "Paused"
+        if not isinstance(actor, str) or actor not in self.entities:
+            return "Unknown entity"
+        entity = self.entities[actor]
+        if entity.incapacitated:
+            return "Incapacitated"
+        if entity.resting:
+            return "Stop resting first"
+        if entity.movement.path:
+            return "Stop moving first"
+        if not isinstance(item, str) or item not in self.recipes:
+            return "Unknown recipe"
+        if self.recipes[item].missing(entity.inventory):
+            return "Missing ingredients"
+        return None
+
+    def interact(self, request_id, actor, action, target=None, *, amount=DEFAULT_AMOUNT, item=None,
+                 text=None, nearby=False):
+        """Omit amount to use a tool. Explicit quantities are exact. Craft one per command."""
+        automatic_yield = amount is DEFAULT_AMOUNT
+        if automatic_yield:
+            amount = 1
         if not self.clock.running:
             return Result(False, "Paused", {}, ())
         def reject(reason):
@@ -162,28 +233,84 @@ class World:
         if not isinstance(actor, str) or actor not in self.entities:
             return reject("Unknown entity")
         entity = self.entities[actor]
+        if entity.incapacitated:
+            return reject("Incapacitated")
+        if entity.resting and action != "rest":
+            return reject("Stop resting first")
         if action != "message" and (type(amount) is not int or amount <= 0):
             return reject("Invalid quantity")
-        if action in ("collect", "drink"):
+        cost = 0
+        if action == "craft":
+            if amount != 1:
+                return reject("Craft one at a time")
+            name = item if item is not None else target
+            reason = self.craft_reason(actor, name)
+            if reason:
+                return reject(reason)
+            recipe = self.recipes[name]
+            updated = recipe.produce(entity.inventory)
+            balances = {key: updated[key] for key, _ in recipe.ingredients}
+            balances[name] = updated[name]
+            changes = {"inventory": {actor: balances}}
+            entity.inventory = updated
+            summary = f"Crafted {name}"
+        elif action == "rest":
+            if entity.movement.path:
+                return reject("Stop moving first")
+            entity.resting = not entity.resting
+            summary = "Rest started" if entity.resting else "Rest ended"
+            changes = {}
+        elif action == "eat":
+            if entity.movement.path:
+                return reject("Stop moving first")
+            if item not in ("Apple","Berry"):
+                return reject("Select apple or berry")
+            if entity.inventory[item] < amount:
+                return reject("Item unavailable")
+            if entity.hunger <= 0:
+                return reject("Already full")
+            entity.inventory[item] -= amount
+            relief = self.rules.apple if item == "Apple" else self.rules.berry
+            entity.relieve(self.rules, food=relief*amount)
+            changes = {"inventory": {actor: {item: entity.inventory[item]}}}
+            summary = f"Ate {amount} {item}"
+        elif action in ("collect", "drink"):
+            if nearby:
+                target = self.resource_target(actor, action, target, amount)
+                if target is None:
+                    if entity.movement.path:
+                        return reject("Stop moving first")
+                    if any(action == "collect" or r.resource_type == "Water"
+                           for r in self.nearby_resources(actor, 1)):
+                        return reject("Insufficient stock")
+                    return reject("No adjacent water" if action == "drink" else "No nearby resource")
             reason = self.resource_reason(actor, action, target, amount)
             if reason:
                 return reject(reason)
             source = self.resources.at(target)
-            updated = self.resources.collect(target, amount)
+            quantity = amount
+            if action == "collect" and automatic_yield:
+                units = harvest_units(self.recipes, entity.inventory, source.item_name)
+                quantity = min(units, source.quantity)
+            updated = self.resources.collect(target, quantity)
             changes = {"stock": {source.id: updated.quantity}}
             if action == "drink":
                 entity.drunk += amount
+                entity.relieve(self.rules, water=self.rules.water*amount)
                 changes["drunk"] = {actor: entity.drunk}
                 summary = f"Drank {amount} water"
             else:
                 item = source.item_name
-                entity.inventory[item] += amount
+                cost = self.rules.collect_cost * amount
+                entity.inventory[item] += quantity
                 changes["inventory"] = {actor: {item: entity.inventory[item]}}
-                summary = f"Collected {amount} {item}"
+                summary = f"Collected {quantity} {item_label(item)}"
         elif action in ("transfer", "message"):
             if not isinstance(target, str) or target not in self.entities or target == actor:
                 return reject("Invalid recipient")
             other = self.entities[target]
+            if other.incapacitated:
+                return reject("Recipient incapacitated")
             if action == "message":
                 if not isinstance(text, str) or not text.strip() or len(text) > 256:
                     return reject("Invalid message")
@@ -191,6 +318,8 @@ class World:
                 changes = {"delivered": (actor, target, text)}
                 summary = f"To {target}: {text}"
             else:
+                if other.resting:
+                    return reject("Recipient resting")
                 if entity.movement.path or other.movement.path:
                     return reject("Stop moving first")
                 if manhattan(entity.position, other.position) != 1:
@@ -198,6 +327,7 @@ class World:
                 if not isinstance(item, str) or entity.inventory[item] < amount:
                     return reject("Item unavailable")
                 entity.inventory[item] -= amount
+                cost = self.rules.transfer_cost * amount
                 other.inventory[item] += amount
                 changes = {"inventory": {key: {item: self.entities[key].inventory[item]}
                                          for key in (actor, target)}}
@@ -205,7 +335,13 @@ class World:
         else:
             return reject("Unknown action")
         self._completed.add(request_id)
-        return Result(True, None, changes, (self._event(action, actor, summary),))
+        low_energy = entity.spend(self.rules, cost)
+        if action != "message":
+            changes["survival"] = {actor: entity.vitals()}
+        events = [self._event(action, actor, summary)]
+        if low_energy:
+            events.append(self._event("survival", actor, "Low energy"))
+        return Result(True, None, changes, tuple(events))
 
     def debug_collect(self, tile):
         """Manual stock edit only. Never credits an entity."""

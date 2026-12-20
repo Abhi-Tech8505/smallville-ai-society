@@ -56,10 +56,11 @@ def find_path(world, start, target):
 
 
 class Movement:
-    def __init__(self, world, start, speed=4):
+    def __init__(self, world, start, speed=4, can_move=None):
         if not world.is_walkable(start) or speed <= 0:
             raise ValueError("Movement requires a walkable start and positive speed")
         self.world = world
+        self.can_move = can_move
         self.position = start
         self.speed = speed
         self.path = deque()
@@ -78,6 +79,8 @@ class Movement:
         return self.position
 
     def navigate(self, target):
+        if self.can_move and not self.can_move():
+            return False
         start = self._redirect()
         steps = find_path(self.world, start, target)
         if steps is None:
@@ -90,6 +93,8 @@ class Movement:
         return True
 
     def step(self, direction):
+        if self.can_move and not self.can_move():
+            return False
         if direction not in DIRECTIONS:
             return False
         x, y = self._redirect()
@@ -111,7 +116,16 @@ class Movement:
         a, b = self.path[0]
         return x + (a-x)*self.progress, y + (b-y)*self.progress
 
+    def stop(self, status):
+        self.path.clear()
+        self.destination = None
+        self.progress = 0.0
+        self.status = status
+
     def update(self, seconds):
+        if self.can_move and not self.can_move():
+            return 0
+        steps = 0
         distance = self.speed * max(0, seconds)
         while self.path and distance > 0:
             tile = self.path[0]
@@ -119,14 +133,16 @@ class Movement:
                 self.path.clear()
                 self.progress = 0.0
                 self.status = "Blocked"
-                return
+                return steps
             self.facing = tile[0]-self.position[0], tile[1]-self.position[1]
             remaining = 1 - self.progress
             if distance < remaining:
                 self.progress += distance
-                return
+                return steps
             distance -= remaining
             self.position = self.path.popleft()
+            steps += 1
             self.progress = 0.0
         if not self.path and self.status == "Moving":
             self.status = "Arrived"
+        return steps

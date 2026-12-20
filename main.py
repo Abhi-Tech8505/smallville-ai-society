@@ -9,6 +9,7 @@ from settings import COLS, ROWS, TILE, WIDTH, HEIGHT, HEADER, WINDOW, FPS
 from terrain import make_map
 from rendering import COLORS, ResourcePicker, render_map, with_grid
 from interface import Panel
+from craft_menu import CraftMenu
 from resources import ResourceManager
 from interactions import World
 from walker import draw_walker
@@ -16,7 +17,8 @@ from atmosphere import Atmosphere
 
 ARROWS = {pg.K_LEFT: (-1,0), pg.K_RIGHT: (1,0),
           pg.K_UP: (0,-1), pg.K_DOWN: (0,1)}
-ACTIONS = {pg.K_c: "collect", pg.K_d: "drink", pg.K_t: "transfer", pg.K_m: "message"}
+ACTIONS = {pg.K_c: "collect", pg.K_d: "drink", pg.K_t: "transfer", pg.K_m: "message",
+           pg.K_e: "eat", pg.K_r: "rest"}
 
 
 def selected_item(world, active, chosen):
@@ -55,6 +57,7 @@ def main(initial_seconds=0, runtime=None):
         held = []
         overlay = True
         panel = Panel(counts, world)
+        menu = CraftMenu(world)
         pointer = pg.mouse.get_pos() if pg.mouse.get_focused() else None
         selected = picker.target(pointer, tile_at(pointer)) if pointer else None
         lines = False
@@ -76,8 +79,21 @@ def main(initial_seconds=0, runtime=None):
                     if event.type == pg.KEYUP and event.key in held:
                         held.remove(event.key)
                     if event.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN):
-                        pointer = event.pos
-                        selected = picker.target(pointer, tile_at(pointer))
+                        if menu.covers(event.pos):
+                            pointer = selected = None
+                        else:
+                            pointer = event.pos
+                            selected = picker.target(pointer, tile_at(pointer))
+                    if event.type == pg.KEYDOWN or (event.type == pg.MOUSEBUTTONDOWN and menu.covers(event.pos)):
+                        recipe = menu.handle(event)
+                        if recipe:
+                            result = world.interact(uuid4().hex,active,"craft",item=recipe)
+                            panel.feedback(active,result)
+                            if result.success:
+                                items = [k for k,v in world.entities[active].inventory.items() if v]
+                                chosen[active] = items.index(recipe)
+                        if event.type == pg.MOUSEBUTTONDOWN or recipe:
+                            continue
                     if event.type == pg.MOUSEBUTTONDOWN and event.button == 1 and event.pos[1] < HEADER:
                         panel.clock_click(event.pos)
                         held.clear()
@@ -95,20 +111,28 @@ def main(initial_seconds=0, runtime=None):
                             held.clear()
                         if event.key == pg.K_i:
                             chosen[active] += 1
+                        if event.key == pg.K_TAB:
+                            panel.show_terrain = not panel.show_terrain
                         if event.key in ACTIONS and not getattr(event, "repeat", False):
                             target = selected
+                            action = ACTIONS[event.key]
+                            nearby = (action in ("collect", "drink")
+                                      and not (getattr(event, "mod", 0) & pg.KMOD_SHIFT))
                             if event.key in (pg.K_t, pg.K_m):
                                 # A person can stand in front of a tree canopy.
                                 physical = tile_at(pointer) if pointer else None
                                 target = next((e.id for e in world.entities.values()
                                                if e.position == physical), None)
-                            result = world.interact(uuid4().hex, active, ACTIONS[event.key],
+                            result = world.interact(uuid4().hex, active, action,
                                                     target, item=selected_item(world, active, chosen),
-                                                    text="Hello!")
+                                                    text="Hello!", nearby=nearby)
                             panel.feedback(active, result)
+                            if result.success and action == "rest":
+                                held.clear()
                             if result.success and event.key == pg.K_c:
                                 items = [k for k,v in world.entities[active].inventory.items() if v]
-                                chosen[active] = items.index(resources.at(target).item_name)
+                                collected = next(iter(result.changes["inventory"][active]))
+                                chosen[active] = items.index(collected)
                         if event.key == pg.K_ESCAPE:
                             return
                         if event.key == pg.K_g:
@@ -136,6 +160,8 @@ def main(initial_seconds=0, runtime=None):
                 for entity in world.entities.values():
                     panel.badge(screen, entity)
                 panel.draw(screen, grid, selected, lines, movement, overlay)
+                menu.draw(screen, panel)
+                panel.floating_notice(screen)
             pg.display.flip()
             sleep(max(0, 1/FPS - (perf_counter()-start)))
     finally:

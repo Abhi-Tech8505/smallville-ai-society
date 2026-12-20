@@ -68,7 +68,8 @@ class TargetingTests(unittest.TestCase):
 
         frames = [
             [key(pg.K_2),hover((166,418)),key(pg.K_c)],
-            [key(pg.K_1),key(pg.K_c)],
+            # Shift requests the exact hovered apple instead of the nearby berry.
+            [key(pg.K_1),pg.event.Event(pg.KEYDOWN,key=pg.K_c,mod=pg.KMOD_SHIFT)],
             [key(pg.K_3),hover((382,392)),key(pg.K_d)],
             [hover((176,448)),key(pg.K_m),key(pg.K_2)],
             [pg.event.Event(pg.MOUSEBUTTONDOWN,button=3,pos=(144,448))],
