@@ -122,6 +122,8 @@ class CraftMenu:
         reason = self.world.craft_reason(actor,recipe.name)
         info = (f"Gather up to {recipe.units} {item_label(recipe.harvest)} per collection"
                 if recipe.harvest else "Stored in inventory for future use")
+        if recipe.name == "Campfire Kit":
+            info = "Use B to build a campfire on an adjacent meadow"
         label(info,475,504,16,MUTED)
         label(f"{self.index+1} / {len(self.names)}",909,505,14,MUTED,True)
         pg.draw.rect(screen,"#364252" if reason else "#198550",MAKE,border_radius=7)

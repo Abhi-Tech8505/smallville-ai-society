@@ -22,6 +22,7 @@ class SurvivalRules:
     grace_seconds: int = 60
     hunger_damage: float = 0.125
     thirst_damage: float = 0.25
+    grain: float = 15
 
     def __post_init__(self):
         for f in fields(self):
@@ -78,7 +79,7 @@ class Vitals:
         self.energy = max(0, self.energy - rules.points(cost))
         return before > threshold >= self.energy
 
-    def tick_survival(self, rules):
+    def tick_survival(self, rules, rest_multiplier=1):
         """Apply one active second. Only threshold crossings generate notices."""
         if self.incapacitated:
             return []
@@ -86,7 +87,7 @@ class Vitals:
         self.hunger = min(rules.maximum, self.hunger + rules.points(rules.hunger_rate))
         self.thirst = min(rules.maximum, self.thirst + rules.points(rules.thirst_rate))
         if self.resting and self.energy < rules.maximum:
-            self.energy = min(rules.maximum, self.energy + rules.points(rules.rest_rate))
+            self.energy = min(rules.maximum, self.energy + rules.points(rules.rest_rate)*rest_multiplier)
             if self.energy == rules.maximum:
                 notices.append("Energy restored")
         severe = rules.points(rules.severe)

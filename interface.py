@@ -1,4 +1,5 @@
 import pygame as pg
+from time import monotonic
 
 from settings import WIDTH, HEIGHT, HEADER, TILE, WINDOW, COLS, ROWS
 from rendering import COLORS, ICONS, sprite
@@ -7,6 +8,7 @@ from walker import center
 from navigation import manhattan
 from resources import SOURCES
 from crafting import item_label
+from construction import CHEST, SHELTER, FIRE
 
 WHITE = "#eff2f5"
 MUTED = "#9ba9bb"
@@ -55,10 +57,10 @@ class Panel:
         pg.draw.rect(self.static,CARD,(984,430,272,134),border_radius=10)
         self.text("C   Collect nearby",984,570,14,MINT)
         self.text("D   Drink by water",1256,570,14,WATER,True)
-        self.text("E   Eat selected fruit",984,591,14,GOLD)
+        self.text("E   Eat selected food",984,591,14,GOLD)
         self.text("R   Rest / wake",1256,591,14,GOLD,True)
-        self.text("I   Cycle item    T   Transfer    M   Hello",984,612,14)
-        self.text("Left click   Debug only",984,632,14,MUTED)
+        self.text("I   Cycle     T   Transfer     M   Hello",984,612,14)
+        self.text("F   Farm     Click   Debug",984,632,14,MUTED)
         self.text("Tab   Stats / terrain",1256,632,14,MUTED,True)
 
     def clock_click(self, point):
@@ -90,7 +92,7 @@ class Panel:
         if message == "No resource":
             message = "Hover a resource first"
         label = "OK" if result.success else "Rejected"
-        self.notice = (pg.time.get_ticks()+3500, f"{actor}  {label}   {message}", result.success)
+        self.notice = (monotonic()+3.5, f"{actor}  {label}   {message}", result.success)
         entity = self.world.entities.get(actor)
         self.anchor = center(entity.movement.location) if entity else (WIDTH//2, HEADER+100)
 
@@ -98,7 +100,7 @@ class Panel:
         if not self.notice:
             return
         end, message, ok = self.notice
-        age = pg.time.get_ticks() - (end-3500)
+        age = int((monotonic() - (end-3.5)) * 1000)
         if age >= 2200:
             return
         color = MINT if ok else "#ffba86"
@@ -147,9 +149,9 @@ class Panel:
             self.text(number,1256,y,14,color,True,screen)
 
     def inventory(self,screen,entity):
-        crafted = self.item in self.world.recipes
-        title = f"{self.item}   x {entity.inventory[self.item]}" if crafted else "INVENTORY"
-        self.text(title,984,236,12,GOLD if crafted else MUTED,target=screen)
+        extra = self.item in self.world.recipes or self.item in ("Grain","Berry Seed","Grain Seed")
+        title = f"{self.item}   x {entity.inventory[self.item]}" if extra else "INVENTORY"
+        self.text(title,984,236,12,GOLD if extra else MUTED,target=screen)
         self.text(f"Drank   {entity.drunk}",1256,234,14,WATER,True,screen)
         for index,(_,item,_,_) in enumerate(SOURCES.values()):
             rect = pg.Rect(984+index*55,255,51,48)
@@ -191,7 +193,9 @@ class Panel:
             self.survival(screen,entity)
         status = "Resting" if entity.resting else movement.status
         color = "#ffba86" if status in ("Blocked","Unreachable","Incapacitated") else MINT
-        self.text(f"{self.active}   /   Selected",984,167,16,GOLD,target=screen)
+        effects = self.world.effects(self.active)
+        tags = [title for key,title in (("warm","Warm"),("sheltered","Sheltered")) if effects[key]]
+        self.text(f"{self.active}   /   " + (" + ".join(tags) or "Selected"),984,167,16,GOLD,target=screen)
         self.text(status,1256,169,14,color,True,screen)
         for y,pos,title in [(190,movement.position,"Position"),(210,movement.destination,"Destination")]:
             value = f"Col {pos[0]+1}   Row {pos[1]+1}" if pos else "-"
@@ -207,7 +211,7 @@ class Panel:
             self.text(event.actor,1030,y,14,MINT,target=screen)
             color = "#ffba86" if event.action in ("rejected","survival") else WHITE
             self.text(event.text[:23],1076,y,14,color,target=screen)
-        if self.notice and pg.time.get_ticks() < self.notice[0]:
+        if self.notice and monotonic() < self.notice[0]:
             _,message,ok = self.notice
             self.text(message,998,539,14,MINT if ok else "#ffba86",target=screen)
         if selected is None and sources:
@@ -223,6 +227,32 @@ class Panel:
             self.text(hint,998,484,16,MUTED,target=screen)
             return
         x,y = selected
+        plot = self.world.farm.plots.get(selected)
+        if plot:
+            rules = self.world.farm.rules
+            self.text(f"{plot.crop}   /   {plot.stage(rules)}",998,438,19,GOLD,target=screen)
+            self.text(f"Growth {plot.progress}/{rules.duration(plot.crop)}    Soil {plot.moisture}/{rules.capacity}",
+                      998,472,16,WATER,target=screen)
+            self.text("Walkable     F   Farming",998,503,14,MINT,target=screen)
+            pg.draw.rect(screen,GOLD,(x*TILE,HEADER+y*TILE,TILE,TILE),2)
+            return
+        building = self.resources.structure_at(selected)
+        if building:
+            self.text(building.kind,998,438,19,target=screen)
+            self.text(f"Col {x+1}   Row {y+1}",1242,442,14,MUTED,True,screen)
+            if building.kind == CHEST:
+                item = self.build.chest_item(building)
+                contents = f"{item_label(item)} x {building.inventory[item]}" if item else "Empty"
+                self.text(f"{contents}     O   Cycle",998,467,14,GOLD,target=screen)
+                self.text("J   Deposit selected     L   Withdraw",998,491,14,target=screen)
+                nearby = manhattan(entity.position,selected)==1
+                self.text("Adjacent" if nearby else "Move beside chest",998,514,14,MINT if nearby else MUTED,target=screen)
+            else:
+                info = {FIRE:"Warmth within two tiles",SHELTER:"Stand inside and press R to rest"}
+                self.text(info.get(building.kind,"Walkable river crossing"),998,473,14,MINT,target=screen)
+                self.text(f"Built by {building.builder}",998,503,14,MUTED,target=screen)
+            pg.draw.rect(screen,GOLD,(x*TILE,HEADER+y*TILE,TILE,TILE),2)
+            return
         kind = grid[y][x]
         resource = self.resources.at(selected)
         self.text(kind,998,438,19,target=screen)

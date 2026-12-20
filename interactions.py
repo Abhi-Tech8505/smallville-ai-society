@@ -4,8 +4,10 @@ from dataclasses import dataclass, field
 
 from navigation import Movement, find_path, manhattan, neighbors
 from simulation import Simulation
+from farming import Farm, ACTIONS as FARM_ACTIONS
 from survival import SurvivalRules, Vitals
 from crafting import RECIPES, harvest_units, item_label, registry
+from construction import BLUEPRINTS, FIRE, SHELTER, Structure, preview, storage_reason
 
 SPAWNS = ((3, 15), (5, 12), (11, 10))
 DEFAULT_AMOUNT = object()
@@ -71,8 +73,15 @@ class Occupancy:
 
 
 class World:
-    def __init__(self, resources, spawns=SPAWNS, cycle=None, rules=None, recipes=RECIPES):
+    def __init__(self, resources, spawns=SPAWNS, cycle=None, rules=None, recipes=RECIPES,
+                 blueprints=BLUEPRINTS, structures=(), farm=None):
+        self.farm = farm if farm is not None else Farm()
         self.recipes = registry(recipes)
+        self.blueprints = registry(blueprints)
+        self.structures = {}
+        for structure in structures:
+            resources.place(structure)
+            self.structures[structure.tiles[0]] = structure
         self.rules = rules or SurvivalRules()
         self.clock = Simulation() if cycle is None else Simulation(cycle)
         self.resources = resources
@@ -84,7 +93,8 @@ class World:
         for index, pos in enumerate(spawns, 1):
             key = f"E{index}"
             view = Occupancy(self, key)
-            if not view.is_walkable(pos) or find_path(resources, spawns[0], pos) is None:
+            # Existing buildings can legitimately separate previously connected characters.
+            if not view.is_walkable(pos) or (not self.structures and find_path(resources, spawns[0], pos) is None):
                 raise ValueError("Spawn must be free, walkable and connected")
             entity = Entity(key, Movement(view, pos),
                             hunger=self.rules.points(self.rules.initial_hunger),
@@ -104,11 +114,13 @@ class World:
         return event
 
     def update(self, seconds):
-        self.clock.advance(seconds, self._move, self.resources, self._event, self._survival)
+        self.clock.advance(seconds, self._move, self.resources, self._event, self._tick)
 
-    def _survival(self):
+    def _tick(self):
+        self.farm.tick(self.clock.weather == "Rainy", self._event)
         for entity in self.entities.values():
-            for notice in entity.tick_survival(self.rules):
+            bonus = self.effects(entity.id)["rest_multiplier"] if entity.resting else 1
+            for notice in entity.tick_survival(self.rules, bonus):
                 self._event("survival", entity.id, notice)
             if entity.incapacitated and entity.movement.status != "Incapacitated":
                 entity.movement.stop("Incapacitated")
@@ -118,7 +130,10 @@ class World:
             motion = entity.movement
             if not motion.path:
                 continue
+            previous = entity.position
             steps = motion.update(seconds)
+            if steps and self.structures:
+                self._effect_events(entity, self._effects_at(previous))
             if steps and entity.spend(self.rules, steps*self.rules.walk_cost):
                 self._event("survival",entity.id,"Low energy")
             if not motion.path:
@@ -140,10 +155,40 @@ class World:
         entity = self.entities[actor]
         return tuple(neighbors(entity.movement.world, entity.position))
 
+    def build_preview(self, actor, item, target):
+        return preview(self, actor, item, target)
+
+    def farm_reason(self, actor, action, target, item=None):
+        return self.farm.reason(self, actor, action, target, item)
+
+    def _effects_at(self, pos):
+        warm = any(s.kind == FIRE and manhattan(pos,p) <= 2 for p,s in self.structures.items())
+        sheltered = pos in self.structures and self.structures[pos].kind == SHELTER
+        return dict(warm=warm, sheltered=sheltered,
+                    rest_multiplier=1 + 0.5*warm + sheltered)
+
+    def effects(self, actor):
+        return self._effects_at(self.entities[actor].position)
+
+    def _effect_events(self, entity, before):
+        after = self.effects(entity.id)
+        result = []
+        for key,on,off in (("warm","Near campfire","Left warmth"),
+                           ("sheltered","Entered shelter","Left shelter")):
+            if before[key] != after[key]:
+                result.append(self._event("structure", entity.id, on if after[key] else off))
+        return result
+
     def observe(self, actor, radius=3):
         if type(radius) is not int or radius < 0:
             raise ValueError("Expected a nonnegative integer radius")
         return dict(position=self.entities[actor].position,
+                    plots=[plot.observe(pos, self.farm.rules)
+                           for pos, plot in self.farm.plots.items()
+                           if manhattan(self.entities[actor].position, pos) <= radius],
+                    effects=self.effects(actor),
+                    structures=[s.record() for s in self.structures.values()
+                                if any(manhattan(self.entities[actor].position,p) <= radius for p in s.tiles)],
                     inventory=dict(self.entities[actor].inventory),
                     survival=self.entities[actor].vitals(),
                     resources=self.nearby_resources(actor, radius),
@@ -240,7 +285,46 @@ class World:
         if action != "message" and (type(amount) is not int or amount <= 0):
             return reject("Invalid quantity")
         cost = 0
-        if action == "craft":
+        previous_effects = {}
+        if action in FARM_ACTIONS:
+            if amount != 1:
+                return reject("One farm action at a time")
+            reason = self.farm_reason(actor, action, target, item)
+            if reason:
+                return reject(reason)
+            changes, summary = self.farm.apply(self, actor, action, target, item)
+            cost = self.farm.rules.energy
+        elif action == "build":
+            if amount != 1:
+                return reject("Build one at a time")
+            plan = self.build_preview(actor,item,target)
+            if plan.reason:
+                return reject(plan.reason)
+            costs = dict(self.blueprints[item].ingredients)
+            bag = entity.inventory.copy()
+            bag.subtract(costs)
+            building = Structure(item,plan.tiles,actor,plan.vertical)
+            previous_effects = {key:self.effects(key) for key in self.entities}
+            self.resources.place(building)
+            self.farm.plots.pop(target, None)  # Reclaim harvested ground.
+            self.structures[target] = building
+            entity.inventory = bag
+            changes = {"structure":building.record(),
+                       "inventory":{actor:{k:bag[k] for k in costs}}}
+            summary = f"Built {item} at {target}"
+        elif action in ("deposit","withdraw"):
+            reason = storage_reason(self,entity,target,item,amount,action)
+            if reason:
+                return reject(reason)
+            chest = self.structures[target]
+            delta = amount if action == "deposit" else -amount
+            entity.inventory[item] -= delta
+            chest.inventory[item] += delta
+            changes = {"inventory":{actor:{item:entity.inventory[item]}},
+                       "structure":chest.record()}
+            verb = "Deposited" if delta > 0 else "Withdrew"
+            summary = f"{verb} {amount} {item_label(item)} at {target}"
+        elif action == "craft":
             if amount != 1:
                 return reject("Craft one at a time")
             name = item if item is not None else target
@@ -263,14 +347,15 @@ class World:
         elif action == "eat":
             if entity.movement.path:
                 return reject("Stop moving first")
-            if item not in ("Apple","Berry"):
-                return reject("Select apple or berry")
+            if item not in ("Apple","Berry","Grain"):
+                return reject("Select fruit or grain")
             if entity.inventory[item] < amount:
                 return reject("Item unavailable")
             if entity.hunger <= 0:
                 return reject("Already full")
             entity.inventory[item] -= amount
-            relief = self.rules.apple if item == "Apple" else self.rules.berry
+            relief = {"Apple":self.rules.apple, "Berry":self.rules.berry,
+                      "Grain":self.rules.grain}[item]
             entity.relieve(self.rules, food=relief*amount)
             changes = {"inventory": {actor: {item: entity.inventory[item]}}}
             summary = f"Ate {amount} {item}"
@@ -339,6 +424,8 @@ class World:
         if action != "message":
             changes["survival"] = {actor: entity.vitals()}
         events = [self._event(action, actor, summary)]
+        for key,before in previous_effects.items():
+            events.extend(self._effect_events(self.entities[key],before))
         if low_energy:
             events.append(self._event("survival", actor, "Low energy"))
         return Result(True, None, changes, tuple(events))

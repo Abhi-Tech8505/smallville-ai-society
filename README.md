@@ -1,8 +1,8 @@
-# Smallville World · Phase 2.3
+# Smallville World · Phase 2.5
 
 A local Python 3.12 world simulation with an optional Pygame window and PostgreSQL recovery. The 30 × 20 map uses 32 px tiles inside a 1280 × 688 window. Three test entities accept manual or scripted inputs. No external services other than local PostgreSQL are needed.
 
-![Crafting menu with gathered materials](phase23_recipes.png)
+![Mature berry and grain plots by the river](phase25_mature.png)
 
 ## Windows setup
 
@@ -69,10 +69,18 @@ The desktop and headless commands use smallville_world by default. Add --test fo
 | Hover | Inspect the highlighted logical tile and see whether the selected entity can interact |
 | C / D | Collect nearby resources / drink from adjacent water, no hover required |
 | K | Open or close crafting for the selected character |
+| B | Open or close construction. Choose a blueprint with [ or ] or click its row |
+| Left-click map in construction | Build at the previewed location. This replaces debug stock removal while building |
+| I / J over a nearby chest | Cycle carried items / deposit one |
+| O / L over a nearby chest | Cycle stored items / withdraw one |
 | [ and ] / Enter | Browse recipes / craft one item while the menu is open |
 | Shift+C / Shift+D | Require the exact hovered source |
 | I / T | Cycle inventory item / transfer one to hovered adjacent recipient |
-| E | Eat one selected apple or berry from the inventory |
+| E | Eat one selected apple, berry or grain from the inventory |
+| F | Toggle farming. While open, left-click plants instead of removing debug stock |
+| S in farming | Gather seed from a hovered adjacent berry bush or wild meadow |
+| [ or ] in farming | Choose Berry or Grain. Clicking the crop card also works |
+| W / H in farming | Water / harvest the hovered adjacent plot |
 | R | Start resting while stationary or stop resting |
 | Tab | Switch between selected character vitals and terrain counts |
 | M | Deliver a test greeting to hovered recipient |
@@ -105,7 +113,7 @@ change characters. The menu does not pause time. Press K or click X to close it.
 | Stone Axe | 2 | 2 | Up to two wood per collection |
 | Stone Pickaxe | 3 | 2 | Up to two stone per collection |
 | Wooden Spear | 1 | 3 | Inventory and transfer only |
-| Campfire Kit | 2 | 3 | Inventory and transfer only |
+| Campfire Kit | 2 | 3 | Build one campfire |
 
 Crafting requires a stationary, conscious character who is not resting and a
 running world. One request makes one item. The selected character pays the entire
@@ -140,6 +148,111 @@ Omitting `amount` enables tool yield at the energy cost of one collection. The
 source loses exactly the quantity credited, capped by available stock. Supplying
 an explicit amount requests that exact quantity at the original per-unit cost.
 
+## Farming and food
+
+Start with E1. Open **F** and hover the berry bush immediately west of E1.
+Press **S** for one Berry Seed at the cost of one bush stock. Hover empty
+meadow north of E1 and press **S** for one Grain Seed. Each wild meadow tile
+can supply grain seed only once across all characters and restarts. No seeds
+or farms are supplied on spawn.
+
+Move to the river and hover water. Press **Shift+C** four times to carry
+four units of water from that river tile. Drinking with **D** is separate.
+Choose a crop and click a green adjacent tile to spend one matching seed.
+Repeat on a different tile for the second crop. Hover each plot and press
+**W** twice. Use **H** on each mature crop, then **I** and **E** to eat.
+
+Each farm action costs 2% of maximum energy. Stand still and awake one
+cardinal step from the target. Occupied tiles, reserved steps, structures
+and natural resources cannot be planted. Plots remain walkable. Construction
+can replace harvested plots, and replanting starts fresh with dry soil.
+
+| Crop | Seeded | Sprouting | Growing | Mature | Harvest |
+|---|---|---|---|---|---|
+| Berry | 0–5 | 6–11 | 12–17 | 18 | 3 berries + 2 Berry Seeds |
+| Grain | 0–7 | 8–15 | 16–23 | 24 | 4 grain + 2 Grain Seeds |
+
+Each wet simulation tick consumes one moisture and adds one growth point.
+Dry crops wait indefinitely. Watering spends one inventory Water for up to
+12 moisture. Rain adds two before growth, capped at 24. Pause freezes both.
+Harvested plots remain visible until reused. Adjust defaults with
+`World(..., farm=Farm(FarmRules(grain_ticks=36)))` from `farming.py`.
+
+### Headless farming example
+
+```python
+from interactions import World
+from resources import ResourceManager
+from terrain import make_map
+
+world = World(ResourceManager(make_map()))
+site = (3, 14)
+world.interact("seed-1", "E1", "forage", site)
+if world.farm_reason("E1", "plant", site, "Grain") is None:
+    world.interact("plant-1", "E1", "plant", site, item="Grain")
+world.entities["E1"].movement.navigate((5, 15))
+world.update(1)
+world.interact("fill-1", "E1", "collect", (6, 15), amount=2)
+world.entities["E1"].movement.navigate((3, 15))
+world.update(1)
+world.interact("water-1", "E1", "water", site)
+world.interact("water-2", "E1", "water", site)
+world.update(24)
+print(world.observe("E1")["plots"])
+result = world.interact("harvest-1", "E1", "harvest", site)
+print(result.success, result.changes)
+```
+
+Use a unique ID per operation. The PostgreSQL runtime saves farm rules, used
+wild seed locations, plots, inventory and completed requests in the existing
+snapshot. Older snapshots load with empty farming state. The event stream
+records forage, plant, water, maturity and harvest. Only the transition to
+maturity emits a growth event. `farm_menu.py` contains the original cached
+pixel sprites and interactive previews. `test_farming.py` covers the rules
+and database recovery.
+
+## Construction and shared storage
+
+New worlds start without structures. Stop moving and resting, open **B** and
+hover one tile north, east, south or west of the selected character. Green
+means ready to build. Red shows a rejected placement with a reason. A click
+checks the full footprint again, including occupied tiles and pending steps.
+Construction and storage require a running world and a conscious character.
+
+| Blueprint | Cost | Effect |
+|---|---|---|
+| Campfire | 1 Campfire Kit | Blocks movement. Warmth adds 50% of base rest recovery within two cardinal steps |
+| Basic Shelter | 6 Wood, 2 Stone | Walk onto the shelter and press R for double rest recovery |
+| Wooden Bridge | 5 Wood | A flat price covers the straight span of river to a walkable opposite bank |
+| Storage Chest | 3 Wood, 1 Stone | Blocks movement. Any adjacent character may store or retrieve raw or crafted items |
+
+Land structures require clear meadow. For a bridge, stand on the bank and click
+the first water tile. The deck immediately supports movement and routing while
+retaining the underlying river resource. Warmth and shelter combine for 2.5×
+base recovery during rest. Multiple fires do not stack. Chests have no capacity limit.
+
+`construction.py` defines the ordered blueprint registry, footprint validation
+and storage rules. Supply `World(..., blueprints=...)` to customize costs.
+`build_menu.py` draws the menu, preview and cached original pixel art.
+For example, with E1 beside an empty meadow at (4, 15) and enough inventory,
+use a fresh request ID for each action and reuse it only for retries.
+
+```python
+site = (4, 15)
+plan = world.build_preview("E1", "Storage Chest", site)
+if plan.reason is None:
+    result = world.interact("chest-1", "E1", "build", site, item="Storage Chest")
+    if result.success:
+        world.interact("store-1", "E1", "deposit", site, item="Log", amount=1)
+        world.interact("take-1", "E1", "withdraw", site, item="Log", amount=1)
+```
+
+The version 2 snapshot stores blueprint costs, footprints, builders, orientation
+and chest contents. Recovery reinstalls footprints before placing characters so
+a save taken mid-crossing is valid. Older saves default to an empty structure
+list and the standard blueprints. The existing PostgreSQL transaction records
+build, deposit, withdraw and warmth or shelter changes alongside the snapshot.
+
 ## Character survival
 
 Each character has separate needs. Select a character with 1, 2 or 3. Press C to collect
@@ -150,7 +263,7 @@ rest. Pause freezes all survival progression and blocks actions.
 
 | Bar | Start | Meaning on the default 0–100 scale | Change per active simulation second or action |
 |---|---:|---|---|
-| Hunger | 20 | 0 full, 100 starving | +0.125/s, apple −25, berry −10 |
+| Hunger | 20 | 0 full, 100 starving | +0.125/s, apple −25, berry −10, grain −15 |
 | Thirst | 25 | 0 hydrated, 100 dehydrated | +0.25/s, drink −30 per unit |
 | Energy | 100 | 0 exhausted, 100 rested | −1 per completed tile, −2 per item collected, −1 per item transferred, +2/s resting |
 | Health | 100 | 0 incapacitated, 100 healthy | −0.125/s for prolonged hunger and −0.25/s for prolonged thirst |

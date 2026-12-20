@@ -10,6 +10,9 @@ from terrain import make_map
 from rendering import COLORS, ResourcePicker, render_map, with_grid
 from interface import Panel
 from craft_menu import CraftMenu
+from build_menu import BuildMenu, BUILD_BUTTON, draw_structures
+from construction import CHEST
+from farm_menu import FarmMenu, draw_plots, KEYS
 from resources import ResourceManager
 from interactions import World
 from walker import draw_walker
@@ -58,6 +61,8 @@ def main(initial_seconds=0, runtime=None):
         overlay = True
         panel = Panel(counts, world)
         menu = CraftMenu(world)
+        build = BuildMenu(world)
+        farm = FarmMenu()
         pointer = pg.mouse.get_pos() if pg.mouse.get_focused() else None
         selected = picker.target(pointer, tile_at(pointer)) if pointer else None
         lines = False
@@ -83,7 +88,59 @@ def main(initial_seconds=0, runtime=None):
                             pointer = selected = None
                         else:
                             pointer = event.pos
-                            selected = picker.target(pointer, tile_at(pointer))
+                            tile = tile_at(pointer)
+                            selected = tile if resources.structure_at(tile) or tile in world.farm.plots else picker.target(pointer, tile)
+                    keydown = event.type == pg.KEYDOWN and not getattr(event,"repeat",False)
+                    left = event.type == pg.MOUSEBUTTONDOWN and event.button == 1
+                    if keydown and event.key == pg.K_f:
+                        farm.open = not farm.open
+                        build.open = menu.open = False
+                        continue
+                    if keydown and event.key in (pg.K_b,pg.K_k):
+                        farm.open = False
+                    if farm.open:
+                        if keydown and event.key in (pg.K_LEFTBRACKET,pg.K_RIGHTBRACKET):
+                            farm.index = 1 - farm.index
+                            continue
+                        if left and event.pos[0] >= WIDTH and event.pos[1] >= HEADER:
+                            if 345 <= event.pos[1] < 405:
+                                farm.index = int(event.pos[0] >= 1125)
+                            continue
+                        if (keydown and event.key in KEYS) or (left and tile_at(event.pos) is not None):
+                            action = "plant" if left else KEYS[event.key]
+                            pos = tile_at(pointer) if pointer else None
+                            result = world.interact(uuid4().hex,active,action,pos,item=farm.crop)
+                            panel.feedback(active,result)
+                            continue
+                    if (keydown and event.key == pg.K_b) or (left and not build.open and BUILD_BUTTON.collidepoint(event.pos)):
+                        build.open = bool(build.names) and not build.open
+                        menu.open = False
+                        continue
+                    if keydown and event.key == pg.K_k:
+                        build.open = False
+                    if build.open:
+                        if build.select(event):
+                            continue
+                        if left and tile_at(event.pos) is not None:
+                            selected = tile_at(event.pos)
+                            result = world.interact(uuid4().hex,active,"build",selected,item=build.name)
+                            panel.feedback(active,result)
+                            if result.success:
+                                build.open = False
+                            continue
+                    if keydown and event.key in (pg.K_j,pg.K_l,pg.K_o):
+                        target = tile_at(pointer) if pointer else None
+                        chest = resources.structure_at(target)
+                        if event.key == pg.K_o:
+                            build.chest_index += 1
+                            continue
+                        action = "deposit" if event.key == pg.K_j else "withdraw"
+                        item = selected_item(world, active, chosen)
+                        if action == "withdraw":
+                            item = build.chest_item(chest) if chest and chest.kind == CHEST else None
+                        result = world.interact(uuid4().hex,active,action,target,item=item)
+                        panel.feedback(active,result)
+                        continue
                     if event.type == pg.KEYDOWN or (event.type == pg.MOUSEBUTTONDOWN and menu.covers(event.pos)):
                         recipe = menu.handle(event)
                         if recipe:
@@ -152,8 +209,11 @@ def main(initial_seconds=0, runtime=None):
                         selected = picker.target(pointer, tile_at(pointer))
                     maps = {False: base, True: with_grid(base)}
                 screen.blit(maps[lines], (0, HEADER))
+                draw_plots(screen,world.farm)
+                draw_structures(screen,world)
                 panel.active = active
                 panel.item = selected_item(world, active, chosen)
+                panel.build = build
                 for entity in world.entities.values():
                     draw_walker(screen, entity.movement, overlay and entity.id == active)
                 atmosphere.draw(screen, world.clock)
@@ -161,6 +221,9 @@ def main(initial_seconds=0, runtime=None):
                     panel.badge(screen, entity)
                 panel.draw(screen, grid, selected, lines, movement, overlay)
                 menu.draw(screen, panel)
+                build.draw(screen,panel,tile_at(pointer) if pointer else None)
+                if farm.open:
+                    farm.draw(screen,panel,tile_at(pointer) if pointer else None)
                 panel.floating_notice(screen)
             pg.display.flip()
             sleep(max(0, 1/FPS - (perf_counter()-start)))

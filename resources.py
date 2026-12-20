@@ -39,6 +39,7 @@ class Resource:
 class ResourceManager:
     def __init__(self, grid, intervals=None):
         self._resources = {}
+        self.footprints = {}
         self._grass = set()
         self._intervals = {}
         self._remaining = {}
@@ -68,7 +69,22 @@ class ResourceManager:
     def at(self, position):
         return self._resources.get(position) if self._valid(position) else None
 
+    def valid_position(self, position):
+        return self._valid(position) and (position in self._grass or position in self._resources)
+
+    def structure_at(self, position):
+        return self.footprints.get(position) if self._valid(position) else None
+
+    def place(self, structure):
+        if not structure.tiles or any(not self.valid_position(p) or p in self.footprints
+                                      for p in structure.tiles):
+            raise ValueError("Invalid or overlapping structure")
+        self.footprints.update(dict.fromkeys(structure.tiles, structure))
+
     def is_walkable(self, position):
+        structure = self.structure_at(position)
+        if structure:
+            return structure.walkable
         resource = self.at(position)
         if resource:
             return resource.walkable

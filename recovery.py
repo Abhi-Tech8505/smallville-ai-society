@@ -2,10 +2,12 @@
 from dataclasses import asdict, replace
 
 from interactions import World
+from farming import Farm
 from resources import ResourceManager
 from simulation import Cycle
 from survival import SurvivalRules, Vitals
 from crafting import Recipe, RECIPES
+from construction import BLUEPRINTS, Blueprint, Structure
 
 
 def snapshot(world):
@@ -19,7 +21,10 @@ def snapshot(world):
                              path=list(m.path), progress=m.progress, facing=m.facing,
                              destination=m.destination, status=m.status))
     return dict(version=2, rules=asdict(world.rules), grid=r.grid, intervals=r.rates,
+                farm=world.farm.snapshot(),
                 recipes=[asdict(recipe) for recipe in world.recipes.values()],
+                blueprints=[asdict(b) for b in world.blueprints.values()],
+                structures=[s.record() for s in world.structures.values()],
                 quantities=[v.quantity for v in r._resources.values()],
                 timers=list(r._remaining.items()), entities=entities,
                 completed=sorted(world._completed), number=world._number,
@@ -37,7 +42,10 @@ def restore(data, history):
     spawns = [tuple(e["position"]) for e in data["entities"]]
     rules = SurvivalRules(**data["rules"]) if data["version"] == 2 else SurvivalRules()
     recipes = [Recipe(**row) for row in data["recipes"]] if "recipes" in data else RECIPES
-    world = World(r, spawns, Cycle(**data["cycle"]), rules, recipes)
+    blueprints = [Blueprint(**b) for b in data["blueprints"]] if "blueprints" in data else BLUEPRINTS
+    structures = [Structure.load(row) for row in data.get("structures", [])]
+    world = World(r, spawns, Cycle(**data["cycle"]), rules, recipes, blueprints, structures,
+                  Farm.load(data.get("farm", {})))
     for saved in data["entities"]:
         e = world.entities[saved["id"]]
         e.inventory.update(saved["inventory"])
