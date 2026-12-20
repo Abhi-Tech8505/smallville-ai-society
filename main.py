@@ -1,0 +1,168 @@
+from collections import Counter
+from contextlib import nullcontext
+from uuid import uuid4
+from time import perf_counter, sleep
+
+import pygame as pg
+
+from settings import COLS, ROWS, TILE, WIDTH, HEIGHT, HEADER, WINDOW, FPS
+from terrain import make_map
+from rendering import COLORS, ResourcePicker, render_map, with_grid
+from interface import Panel
+from resources import ResourceManager
+from interactions import World
+from walker import draw_walker
+from atmosphere import Atmosphere
+
+ARROWS = {pg.K_LEFT: (-1,0), pg.K_RIGHT: (1,0),
+          pg.K_UP: (0,-1), pg.K_DOWN: (0,1)}
+ACTIONS = {pg.K_c: "collect", pg.K_d: "drink", pg.K_t: "transfer", pg.K_m: "message"}
+
+
+def selected_item(world, active, chosen):
+    items = [k for k,v in world.entities[active].inventory.items() if v]
+    return items[chosen[active] % len(items)] if items else None
+
+
+def tile_at(position):
+    x, y = position
+    y -= HEADER
+    if 0 <= x < WIDTH and 0 <= y < HEIGHT:
+        return x // TILE, y // TILE
+    return None
+
+
+def main(initial_seconds=0, runtime=None):
+    pg.display.init()
+    pg.font.init()
+    try:
+        screen = pg.display.set_mode(WINDOW)
+        pg.display.set_caption("Smallville | Willow Creek")
+        world = runtime.world if runtime else World(ResourceManager(make_map()))
+        resources = world.resources
+        grid = resources.grid
+        counts = Counter(tile for row in grid for tile in row)
+        if not runtime:
+            world.update(initial_seconds)
+        depleted = resources.depleted_positions()
+        picker = ResourcePicker(grid)
+        base = render_map(grid, False, depleted, picker)
+        maps = {False: base, True: with_grid(base)}
+        atmosphere = Atmosphere(world.clock.cycle.seed)
+        active = "E1"
+        movement = world.entities[active].movement
+        chosen = {key: 0 for key in world.entities}
+        held = []
+        overlay = True
+        panel = Panel(counts, world)
+        pointer = pg.mouse.get_pos() if pg.mouse.get_focused() else None
+        selected = picker.target(pointer, tile_at(pointer)) if pointer else None
+        lines = False
+        previous = perf_counter()
+        while True:
+            start = perf_counter()
+            with runtime.frame() if runtime else nullcontext():
+                if not runtime:
+                    world.update(start - previous)
+                previous = start
+                for event in pg.event.get():
+                    if event.type == pg.QUIT:
+                        return
+                    if event.type == pg.WINDOWLEAVE:
+                        pointer = None
+                        selected = None
+                    if event.type == pg.WINDOWFOCUSLOST:
+                        held.clear()
+                    if event.type == pg.KEYUP and event.key in held:
+                        held.remove(event.key)
+                    if event.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN):
+                        pointer = event.pos
+                        selected = picker.target(pointer, tile_at(pointer))
+                    if event.type == pg.MOUSEBUTTONDOWN and event.button == 1 and event.pos[1] < HEADER:
+                        panel.clock_click(event.pos)
+                        held.clear()
+                        continue
+                    if event.type == pg.MOUSEBUTTONDOWN and event.button == 3 and selected is not None and world.clock.running:
+                        held.clear()
+                        movement.navigate(tile_at(event.pos))
+                    if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+                        if resources.at(selected):
+                            panel.feedback("Debug", world.debug_collect(selected))
+                    if event.type == pg.KEYDOWN:
+                        if pg.K_1 <= event.key <= pg.K_3:
+                            active = f"E{event.key - pg.K_1 + 1}"
+                            movement = world.entities[active].movement
+                            held.clear()
+                        if event.key == pg.K_i:
+                            chosen[active] += 1
+                        if event.key in ACTIONS and not getattr(event, "repeat", False):
+                            target = selected
+                            if event.key in (pg.K_t, pg.K_m):
+                                # A person can stand in front of a tree canopy.
+                                physical = tile_at(pointer) if pointer else None
+                                target = next((e.id for e in world.entities.values()
+                                               if e.position == physical), None)
+                            result = world.interact(uuid4().hex, active, ACTIONS[event.key],
+                                                    target, item=selected_item(world, active, chosen),
+                                                    text="Hello!")
+                            panel.feedback(active, result)
+                            if result.success and event.key == pg.K_c:
+                                items = [k for k,v in world.entities[active].inventory.items() if v]
+                                chosen[active] = items.index(resources.at(target).item_name)
+                        if event.key == pg.K_ESCAPE:
+                            return
+                        if event.key == pg.K_g:
+                            lines = not lines
+                        if event.key == pg.K_p:
+                            overlay = not overlay
+                        if event.key in ARROWS and event.key not in held and world.clock.running:
+                            held.append(event.key)
+                            movement.step(ARROWS[event.key])
+                if held and not movement.path and world.clock.running:
+                    movement.step(ARROWS[held[-1]])
+                current = resources.depleted_positions()
+                if current != depleted:
+                    depleted = current
+                    base = render_map(grid, False, depleted, picker)
+                    if pointer:
+                        selected = picker.target(pointer, tile_at(pointer))
+                    maps = {False: base, True: with_grid(base)}
+                screen.blit(maps[lines], (0, HEADER))
+                panel.active = active
+                panel.item = selected_item(world, active, chosen)
+                for entity in world.entities.values():
+                    draw_walker(screen, entity.movement, overlay and entity.id == active)
+                atmosphere.draw(screen, world.clock)
+                for entity in world.entities.values():
+                    panel.badge(screen, entity)
+                panel.draw(screen, grid, selected, lines, movement, overlay)
+            pg.display.flip()
+            sleep(max(0, 1/FPS - (perf_counter()-start)))
+    finally:
+        pg.quit()
+
+
+def launch():
+    import argparse
+    import psycopg
+    from database import Store, WriterBusy
+    from runtime import Runtime, Interrupted
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run", default="default")
+    parser.add_argument("--test", action="store_true")
+    parser.add_argument("--offline", action="store_true")
+    args = parser.parse_args()
+    if args.offline:
+        main()
+        return
+    try:
+        with Store(args.run, args.test) as store, Runtime(store) as runtime:
+            print("Logging to",store.database,store.run_id,"from tick",store.world.clock.tick)
+            main(runtime=runtime)
+    except (psycopg.Error, WriterBusy, Interrupted) as exc:
+        raise SystemExit(f"LOGGING INTERRUPTED: {exc}") from exc
+
+
+if __name__ == "__main__":
+    launch()
