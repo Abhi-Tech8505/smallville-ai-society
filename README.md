@@ -1,19 +1,23 @@
-# Starsh AI
+# Starsh AI — Agent 1
 
-Standalone Agent 1 (`agent_1`) foundation for Smallville AI Society. Agent behavior, the mock world, and decision making are delivered in later phases.
+Agent 1 runs independently against an injected world with `observe(agent_id)` and `apply(decision)`. The world owns authoritative state. Model and plan actions are validated against the latest observation. No other agent or shared Pygame world is implemented here.
 
 ## Colab setup
 
-Run `bash scripts/setup_colab.sh`. The script recreates a Python 3.12 virtual environment, installs dependencies and local services, and pulls Ollama models. It requires package installation and internet access. GPU use must be checked during inference.
+Set `STARSH_DB_PASSWORD` in the shell, then run `bash scripts/setup_colab.sh`. The database setup creates `sv_agent_1`, the `starsh_agent_1` login role, and pgvector. It grants that role connection and table data permissions in this database. Set `DATABASE_URL` in the environment to a URL for that role and database. Never put its password in source control. `.env.example` lists the other settings. SQL migrations are in `migrations/`. Run `bash scripts/migrate.sh` after a source update.
 
-Run `.venv/bin/python scripts/smoke_test.py` for a real model response. Run `.venv/bin/python -m pytest` for tests. Run `python3.12 agent.py` to check the entry point.
+The installed all-minilm model returned 384 dimensions during development; the embedding API checks this before storage. Migration 001 defines `vector(384)`. A different embedding model requires a new migration.
 
-Configuration defaults are in `config.py`; copy `.env.example` to `.env` and set environment variables as needed. Never commit `.env`.
+The schema has tables for runs, completed turns, state, observations, decisions, outcomes, memories, embeddings, reflections, plans, communication events, and pending world actions. Every row with agent data is constrained to `agent_1`. Run and turn UUIDs identify execution; `(run_id, ordinal)` is also unique. One transaction commits the observation, decision, outcome, resulting world observation, and memories. Queries use parameters, including pgvector search.
 
-## Source backup
+## Recovery and limits
 
-Mount Google Drive, then run `bash scripts/backup.sh`. It copies source to `/content/drive/MyDrive/Smallville/StarshAI/` while excluding secrets, models, caches, database contents, logs, and virtual environments. It does not delete destination files.
+`Repository.recovery()` loads the last committed state, completed turn IDs, recent observations and memories, active plan, reflections, and pending actions. The runner refuses new turns when a pending world action exists. An operator must confirm its actual outcome from the world, then call `Repository.reconcile(turn_id, confirmed_outcome, world)`. Reconciliation observes the world again and commits; it never calls `apply` again. PostgreSQL cannot roll back an external world action. If the world cannot establish whether it occurred, leave the turn pending until that is resolved. On a database connection failure, no new world action should be attempted. Call `Runner.close()` for a clean run end.
 
-## Integration boundary
+Memories are concise records from observations and completed outcomes; peer messages are recorded as claims by peers. Retrieval uses Agent 1 records, cosine distance, recency tie breaking, and a maximum of three results. Current observations and action validation take precedence over memories. Failed embedding service calls leave factual memories without vectors and allow decisions to continue. Reflection runs every five committed actions or on a failed action. Plans contain two or three steps, and each action is revalidated. This adapts behavior from memory; it does not train or update Qwen weights.
 
-The future world provides `observe(agent_id)` and `apply(decision)` and owns authoritative state. See `AGENTS.md` for permanent project limits.
+## Backup and tests
+
+Set `STARSH_DB_BACKUP_DIR` to a directory outside this repository, such as a mounted Drive path, then run `bash scripts/backup_db.sh`. Restore a dump with `bash scripts/restore_db.sh /path/to/dump` as the Colab administrator; it targets `sv_agent_1` by default and replaces matching objects. Set `STARSH_RESTORE_DB` for an isolated test database. `scripts/backup.sh` backs up source separately and excludes credentials, database dumps, models, caches, and virtual environments.
+
+Run `.venv/bin/python -m pytest` for pure tests. Set `TEST_DATABASE_URL` to an isolated PostgreSQL database for real integration tests. Set `EVAL_DATABASE_URL` to a separate empty database and run `PYTHONPATH=. .venv/bin/python evaluation/compare_memory.py` for a controlled Qwen comparison. It reports retrieval accuracy, validated decision feasibility, goal match, and latency for both prompt variants; it does not assume a benefit.

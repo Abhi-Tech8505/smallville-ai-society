@@ -10,7 +10,7 @@ class Settings:
     ollama_host: str = "http://127.0.0.1:11434"
     chat_model: str = "qwen2.5:1.5b"
     embedding_model: str = "all-minilm"
-    database_url: str = "postgresql://starsh:starsh@127.0.0.1:5432/starsh_ai"
+    database_url: str = ""
     inference_timeout_s: float = 180.0
 
     @classmethod
@@ -23,6 +23,6 @@ class Settings:
             ollama_host=os.getenv("OLLAMA_HOST", cls.ollama_host),
             chat_model=os.getenv("STARSH_CHAT_MODEL", cls.chat_model),
             embedding_model=os.getenv("STARSH_EMBEDDING_MODEL", cls.embedding_model),
-            database_url=os.getenv("DATABASE_URL", cls.database_url),
+            database_url=os.getenv("DATABASE_URL", ""),
             inference_timeout_s=float(os.getenv("STARSH_INFERENCE_TIMEOUT_S", "180")),
         )

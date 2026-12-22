@@ -1,1 +1,25 @@
-"""Decision validation is implemented in phase 3."""
+"""Validate model and plan actions against the latest world observation."""
+from actions import ACTIONS
+
+def validate(decision, observation):
+    if not isinstance(decision, dict) or decision.get("action") not in ACTIONS:
+        return {"action": "wait"}
+    action = decision["action"]
+    target = decision.get("target")
+    visible = {x.get("id"): x for x in observation.get("visible", []) if isinstance(x, dict)}
+    peers = {x.get("id"): x for x in observation.get("peers", []) if isinstance(x, dict)}
+    inventory = observation.get("inventory", {})
+    if action in {"eat", "drink"} and target not in visible and inventory.get(target, 0) <= 0:
+        return {"action": "wait"}
+    if action == "move" and target not in observation.get("reachable", []):
+        return {"action": "wait"}
+    previous = observation.get("previous_outcome", {})
+    if (action == "move" and previous.get("action") == "move" and not previous.get("success")
+            and previous.get("target") == target and "block" in previous.get("reason", "").lower()
+            and target not in observation.get("cleared", [])):
+        return {"action": "wait"}
+    if action in {"talk", "share"} and (target not in peers or peers[target].get("distance", 999) > 1):
+        return {"action": "wait"}
+    if action == "share" and inventory.get(decision.get("item"), 0) <= 0:
+        return {"action": "wait"}
+    return decision

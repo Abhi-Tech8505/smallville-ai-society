@@ -22,15 +22,7 @@ if ! find /usr/share/postgresql -name vector.control -print -quit 2>/dev/null | 
   fi
 fi
 service postgresql start
-if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='starsh'" | grep -q 1; then
-  runuser -u postgres -- psql -c "CREATE ROLE starsh LOGIN PASSWORD 'starsh'"
-fi
-if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='starsh_ai'" | grep -q 1; then
-  runuser -u postgres -- createdb -O starsh starsh_ai
-fi
-if test -f "$(pg_config --sharedir)/extension/vector.control"; then
-  runuser -u postgres -- psql -d starsh_ai -c 'CREATE EXTENSION IF NOT EXISTS vector'
-fi
+bash scripts/setup_postgres.sh
 if ! curl -fsS http://127.0.0.1:11434/api/version >/dev/null 2>&1; then
   OLLAMA_HOST=127.0.0.1:11434 setsid -f ollama serve > logs/ollama.log 2>&1 < /dev/null
   for _ in {1..30}; do

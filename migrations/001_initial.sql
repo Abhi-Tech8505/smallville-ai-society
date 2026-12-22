@@ -1,0 +1,16 @@
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE TABLE IF NOT EXISTS schema_migrations(version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE simulation_runs(run_id uuid PRIMARY KEY, agent_id text NOT NULL CHECK (agent_id = 'agent_1'), started_at timestamptz NOT NULL DEFAULT now(), ended_at timestamptz);
+CREATE TABLE agent_state(agent_id text PRIMARY KEY CHECK (agent_id = 'agent_1'), state jsonb NOT NULL, last_turn_id uuid, updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE completed_turns(turn_id uuid PRIMARY KEY, run_id uuid NOT NULL REFERENCES simulation_runs, agent_id text NOT NULL CHECK (agent_id = 'agent_1'), ordinal integer NOT NULL, committed_at timestamptz NOT NULL DEFAULT now(), UNIQUE(run_id, ordinal));
+CREATE TABLE observations(id uuid PRIMARY KEY, turn_id uuid NOT NULL UNIQUE REFERENCES completed_turns, agent_id text NOT NULL CHECK (agent_id = 'agent_1'), payload jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE decisions(id uuid PRIMARY KEY, turn_id uuid NOT NULL UNIQUE REFERENCES completed_turns, agent_id text NOT NULL CHECK (agent_id = 'agent_1'), payload jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE action_outcomes(id uuid PRIMARY KEY, turn_id uuid NOT NULL UNIQUE REFERENCES completed_turns, agent_id text NOT NULL CHECK (agent_id = 'agent_1'), payload jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE memories(id uuid PRIMARY KEY, agent_id text NOT NULL CHECK (agent_id = 'agent_1'), memory_type text NOT NULL, source_turn_id uuid NOT NULL REFERENCES completed_turns, source_kind text NOT NULL CHECK (source_kind IN ('observation','outcome')), memory_text text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE embeddings(memory_id uuid PRIMARY KEY REFERENCES memories ON DELETE CASCADE, agent_id text NOT NULL CHECK (agent_id = 'agent_1'), model text NOT NULL, embedding vector(384) NOT NULL);
+CREATE TABLE reflection_records(id uuid PRIMARY KEY, agent_id text NOT NULL CHECK (agent_id = 'agent_1'), source_turn_ids uuid[] NOT NULL, reflection text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE plans(id uuid PRIMARY KEY, agent_id text NOT NULL CHECK (agent_id = 'agent_1'), steps jsonb NOT NULL, status text NOT NULL CHECK(status IN ('active','failed','completed')), created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+CREATE UNIQUE INDEX one_active_plan ON plans(agent_id) WHERE status='active';
+CREATE TABLE communication_events(id uuid PRIMARY KEY, agent_id text NOT NULL CHECK (agent_id = 'agent_1'), turn_id uuid REFERENCES completed_turns, direction text NOT NULL CHECK(direction IN ('received','sent')), peer_id text NOT NULL, message text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE pending_world_actions(turn_id uuid PRIMARY KEY, run_id uuid NOT NULL REFERENCES simulation_runs, agent_id text NOT NULL CHECK (agent_id = 'agent_1'), ordinal integer NOT NULL, observation jsonb NOT NULL, decision jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(run_id,ordinal));
+INSERT INTO schema_migrations(version) VALUES (1) ON CONFLICT DO NOTHING;

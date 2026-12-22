@@ -1,1 +1,6 @@
-"""Shared-world contract models are implemented in phase 2."""
+"""Minimal dict-based world contract: observe(agent_id), apply(decision)."""
+from typing import Protocol
+
+class World(Protocol):
+    def observe(self, agent_id: str) -> dict: ...
+    def apply(self, decision: dict) -> dict: ...
