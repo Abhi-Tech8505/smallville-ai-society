@@ -33,6 +33,13 @@ def _needs(state: AgentState) -> dict[str, int]:
     }
 
 
+def _format_experiment_details(label: str, decision: dict[str, str | int]) -> str:
+    details = f"  {label:<10} reason: {decision['reason']}"
+    if decision["message"]:
+        details += f" | message: {decision['message']!r}"
+    return details
+
+
 def _observation(world: MockWorld, state: AgentState) -> str:
     return (
         f"Position {state.position}; needs {_needs(state)}; "
@@ -85,6 +92,8 @@ def run_experiment(database: Database) -> None:
         f"{[memory.id for memory in memories]}"
     )
     print(f"{'Memory OFF':<14} {memory_off['action']:<10} {memory_off['target']:<20} []")
+    print(_format_experiment_details("Memory ON", memory_on))
+    print(_format_experiment_details("Memory OFF", memory_off))
 
 
 def run_heartbeat(database: Database, duration_s: int, log_path: Path) -> None:
@@ -147,9 +156,19 @@ def run_heartbeat(database: Database, duration_s: int, log_path: Path) -> None:
             }
             log_file.write(json.dumps(entry, ensure_ascii=True) + "\n")
             log_file.flush()
+            message = (
+                f"\n  Message: {decision['message']}"
+                if decision["message"]
+                else ""
+            )
             print(
-                f"Snapshot {snapshot + 1}/{duration_s}: "
-                f"{elapsed:.2f}s, retrieved IDs {[memory.id for memory in memories]}"
+                f"Snapshot {snapshot + 1}/{duration_s}\n"
+                f"  Decision: {decision['action']} -> {decision['target']}\n"
+                f"  Reason: {decision['reason']}{message}\n"
+                f"  Outcome: {action_result.outcome}\n"
+                f"  State: position={state.position}, needs={_needs(state)}\n"
+                f"  Retrieved memory IDs: {[memory.id for memory in memories]}\n"
+                f"  Response time: {elapsed:.2f}s"
             )
             if snapshot + 1 < duration_s:
                 time.sleep(max(0.0, 1.0 - (time.perf_counter() - started)))

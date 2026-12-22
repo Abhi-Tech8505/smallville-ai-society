@@ -8,10 +8,19 @@ import os
 from typing import Any, Sequence
 
 import psycopg
+from pgvector import Vector
 from pgvector.psycopg import register_vector
 
 
 AGENT_ID = "agent_2"
+
+
+def _vector_to_list(value: Any) -> list[float] | None:
+    if value is None:
+        return None
+    if isinstance(value, Vector):
+        return value.to_list()
+    return list(value)
 
 
 @dataclass(frozen=True)
@@ -44,15 +53,18 @@ class Database:
             "password": os.getenv("DB_PASSWORD", ""),
         }
 
-    def connect(self) -> psycopg.Connection[Any]:
+    def connect(self, *, register_vector_types: bool = True) -> psycopg.Connection[Any]:
         connection = psycopg.connect(**self.connection_settings)
-        register_vector(connection)
+        if register_vector_types:
+            register_vector(connection)
         return connection
 
     def initialize(self) -> None:
-        with self.connect() as connection:
+        with self.connect(register_vector_types=False) as connection:
             with connection.transaction():
                 connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
+            register_vector(connection)
+            with connection.transaction():
                 connection.execute(
                     """
                     CREATE TABLE IF NOT EXISTS state (
@@ -116,7 +128,7 @@ class Database:
                             draft.memory_type,
                             draft.text,
                             draft.importance,
-                            draft.embedding,
+                            Vector(draft.embedding),
                         ),
                     ).fetchone()
                     if row is None:
@@ -158,7 +170,7 @@ class Database:
                          created_at DESC, id DESC
                 LIMIT %s
                 """,
-                (query_embedding, limit),
+                (Vector(query_embedding), limit),
             ).fetchall()
         return [
             MemoryRecord(
@@ -168,7 +180,7 @@ class Database:
                 created_at=row[3],
                 text=str(row[4]),
                 importance=float(row[5]),
-                embedding=list(row[6]) if row[6] is not None else None,
+                embedding=_vector_to_list(row[6]),
             )
             for row in rows
         ]
