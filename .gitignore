@@ -11,4 +11,12 @@ models/
 *.log
 *.sqlite3
 postgres_data/
+*.backup
+*.sql
+*.gguf
+*.safetensors
+*.pem
+*.key
+*token*
+*credential*
 .codex/
