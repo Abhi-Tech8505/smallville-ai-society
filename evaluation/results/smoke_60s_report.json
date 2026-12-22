@@ -1,0 +1,273 @@
+{
+  "run_id": "d7f92875-8d42-498c-9710-ffcf774d26bd",
+  "heartbeat_records": 60,
+  "unique_ticks": 60,
+  "duplicate_ticks": 0,
+  "missing_heartbeat_records": 0,
+  "first_tick": 1,
+  "last_tick": 60,
+  "generating_heartbeat_records": 15,
+  "heartbeat_error_records": 0,
+  "health_over_time": [
+    [
+      1,
+      100
+    ],
+    [
+      2,
+      100
+    ],
+    [
+      3,
+      100
+    ],
+    [
+      4,
+      100
+    ],
+    [
+      5,
+      100
+    ],
+    [
+      6,
+      100
+    ],
+    [
+      7,
+      100
+    ],
+    [
+      8,
+      100
+    ],
+    [
+      9,
+      100
+    ],
+    [
+      10,
+      100
+    ],
+    [
+      11,
+      100
+    ],
+    [
+      12,
+      100
+    ],
+    [
+      13,
+      100
+    ],
+    [
+      14,
+      100
+    ],
+    [
+      15,
+      100
+    ],
+    [
+      16,
+      100
+    ],
+    [
+      17,
+      100
+    ],
+    [
+      18,
+      100
+    ],
+    [
+      19,
+      100
+    ],
+    [
+      20,
+      100
+    ],
+    [
+      21,
+      100
+    ],
+    [
+      22,
+      100
+    ],
+    [
+      23,
+      100
+    ],
+    [
+      24,
+      100
+    ],
+    [
+      25,
+      100
+    ],
+    [
+      26,
+      100
+    ],
+    [
+      27,
+      100
+    ],
+    [
+      28,
+      100
+    ],
+    [
+      29,
+      100
+    ],
+    [
+      30,
+      100
+    ],
+    [
+      31,
+      100
+    ],
+    [
+      32,
+      100
+    ],
+    [
+      33,
+      100
+    ],
+    [
+      34,
+      100
+    ],
+    [
+      35,
+      100
+    ],
+    [
+      36,
+      100
+    ],
+    [
+      37,
+      100
+    ],
+    [
+      38,
+      100
+    ],
+    [
+      39,
+      100
+    ],
+    [
+      40,
+      100
+    ],
+    [
+      41,
+      100
+    ],
+    [
+      42,
+      100
+    ],
+    [
+      43,
+      100
+    ],
+    [
+      44,
+      100
+    ],
+    [
+      45,
+      100
+    ],
+    [
+      46,
+      100
+    ],
+    [
+      47,
+      100
+    ],
+    [
+      48,
+      100
+    ],
+    [
+      49,
+      100
+    ],
+    [
+      50,
+      100
+    ],
+    [
+      51,
+      100
+    ],
+    [
+      52,
+      100
+    ],
+    [
+      53,
+      100
+    ],
+    [
+      54,
+      100
+    ],
+    [
+      55,
+      100
+    ],
+    [
+      56,
+      100
+    ],
+    [
+      57,
+      100
+    ],
+    [
+      58,
+      100
+    ],
+    [
+      59,
+      100
+    ],
+    [
+      60,
+      100
+    ]
+  ],
+  "inference_latency_ms": null,
+  "memory_retrieval_latency_ms": null,
+  "database_failures": null,
+  "survival_duration_s": 60.19818636399941,
+  "denominators": {
+    "heartbeat_errors": "all heartbeat records",
+    "turn_success": "all committed turns in this run",
+    "duplicates": "all committed turns in this run"
+  },
+  "committed_turns": 45,
+  "duplicate_turn_commits": 0,
+  "successful_turns": 45,
+  "successful_action_rate": 1.0,
+  "resource_action_counts": {
+    "eat": 2,
+    "drink": 2,
+    "share": 0
+  },
+  "measured_duration_s": 60.19818636399941,
+  "survival_definition": "run ended with health above zero at every heartbeat; elapsed monotonic run duration"
+}

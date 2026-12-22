@@ -1,0 +1,30 @@
+{
+  "scenarios": 12,
+  "denominators": {
+    "decision_rates": "one first decision per scenario",
+    "final_rates": "one final decision per scenario",
+    "latency": "scenarios with measured inference latency",
+    "survival": "elapsed seconds of each executed scenario; scripted scenarios have no simulated lifetime",
+    "heartbeat": "expected one per elapsed full monotonic second"
+  },
+  "first_json_validity": 0.9166666666666666,
+  "first_action_validity": 0.6666666666666666,
+  "final_action_validity": 1.0,
+  "feasible_action_rate": 1.0,
+  "successful_action_rate": 0.9166666666666666,
+  "retry_rate": 0.3333333333333333,
+  "idle_fallback_rate": 0.0,
+  "inference_latency_ms": {
+    "mean": 0.02250749995861649,
+    "p50": 0.017531000594317447,
+    "p95": 0.0304730001516873,
+    "p99": 0.06028299958416028
+  },
+  "memory_retrieval_latency_ms": null,
+  "survival_duration_s": null,
+  "health_over_time": null,
+  "resource_consumption": null,
+  "database_failures": null,
+  "duplicate_turn_commits": null,
+  "missing_heartbeat_records": null
+}

@@ -1,0 +1,3 @@
+# Handover contract
+
+Implement `observe(agent_id: str) -> dict` and `apply(decision: dict) -> dict`. The observation supplies `tick`, `agent_id`, `position`, `needs`, `inventory`, `nearby`, and `events`; it should also supply `visible`, `reachable`, and `peers` for grounded validation. A decision uses `action`, `target`, `duration_s`, `message`, and `reason` when relevant. Allowed actions are wait, move, eat, drink, rest, talk, and share. The world must validate and report the outcome independently. The Agent 1 runner calls only the contract methods; `tick()` is optional for the standalone continuous scheduler. An external central scheduler may call `Runner.turn()` when idle and handle ticks itself.

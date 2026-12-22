@@ -1,11 +1,33 @@
 """Validate model and plan actions against the latest world observation."""
-from actions import ACTIONS
+try:
+    from .actions import ACTIONS
+except ImportError:  # direct script execution
+    from actions import ACTIONS
 
 def validate(decision, observation):
     if not isinstance(decision, dict) or decision.get("action") not in ACTIONS:
         return {"action": "wait"}
+    if set(decision) - {"action", "target", "duration_s", "message", "reason", "item", "agent_id"}:
+        return {"action": "wait"}
+    if "reason" in decision and (not isinstance(decision["reason"], str) or len(decision["reason"]) > 500):
+        return {"action": "wait"}
     action = decision["action"]
     target = decision.get("target")
+    if target is not None and not isinstance(target, str):
+        return {"action": "wait"}
+    if action in {"move", "eat", "drink", "talk", "share"} and not target:
+        return {"action": "wait"}
+    if action == "talk" and (not isinstance(decision.get("message"), str) or len(decision["message"]) > 160):
+        return {"action": "wait"}
+    if action == "share" and not isinstance(decision.get("item"), str):
+        return {"action": "wait"}
+    duration = decision.get("duration_s", 1)
+    if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not 1 <= duration <= 60:
+        return {"action": "wait"}
+    if action in {"eat", "drink"} and target in {x.get("id") for x in observation.get("visible", []) if isinstance(x, dict)}:
+        item = next(x for x in observation["visible"] if x.get("id") == target)
+        if not item.get("available", True) or item.get("type") != ("food" if action == "eat" else "water"):
+            return {"action": "wait"}
     visible = {x.get("id"): x for x in observation.get("visible", []) if isinstance(x, dict)}
     peers = {x.get("id"): x for x in observation.get("peers", []) if isinstance(x, dict)}
     inventory = observation.get("inventory", {})

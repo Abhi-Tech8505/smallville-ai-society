@@ -1,6 +1,7 @@
 """Agent-scoped cosine retrieval, with recency as tie breaker."""
 from time import perf_counter
 from pgvector import Vector
+import psycopg
 from .repository import AGENT_ID
 
 def retrieve(repository, embedder, query, limit=3, min_similarity=0.2):
@@ -15,5 +16,7 @@ def retrieve(repository, embedder, query, limit=3, min_similarity=0.2):
                 (vector, AGENT_ID, AGENT_ID, embedder.model, vector, min(limit, 3))).fetchall()
         return ([{"id": str(r[0]), "text": r[1], "similarity": float(r[2])} for r in rows if r[2] >= min_similarity],
                 (perf_counter()-started)*1000)
-    except Exception:
+    except Exception as exc:
+        if isinstance(exc, psycopg.Error) and hasattr(repository, "database_failures"):
+            repository.database_failures += 1
         return [], (perf_counter()-started)*1000

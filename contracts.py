@@ -1,6 +1,7 @@
-"""Minimal dict-based world contract: observe(agent_id), apply(decision)."""
-from typing import Protocol
+"""Compatibility alias for the injectable authoritative world contract."""
+try:
+    from .world.interface import WorldInterface
+except ImportError:
+    from world.interface import WorldInterface
 
-class World(Protocol):
-    def observe(self, agent_id: str) -> dict: ...
-    def apply(self, decision: dict) -> dict: ...
+World = WorldInterface

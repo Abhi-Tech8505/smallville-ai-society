@@ -1,10 +1,21 @@
 """Agent 1 turns. Pending actions block restart until world state is reconciled."""
 import uuid
-from cognition.planner import plan, needs_replan
-from cognition.reflection import reflect
-from decision_engine import decide
-from memory.repository import AGENT_ID
-from memory.retrieval import retrieve
+from threading import Lock
+import psycopg
+try:
+    from ..cognition.planner import plan, needs_replan
+    from ..cognition.reflection import reflect
+    from ..decision_engine import decide
+    from ..memory.repository import AGENT_ID
+    from ..memory.retrieval import retrieve
+    from ..validation import validate
+except ImportError:
+    from cognition.planner import plan, needs_replan
+    from cognition.reflection import reflect
+    from decision_engine import decide
+    from memory.repository import AGENT_ID
+    from memory.retrieval import retrieve
+    from validation import validate
 
 class ReconciliationRequired(RuntimeError):
     pass
@@ -43,17 +54,28 @@ class Runner:
             raise ReconciliationRequired("Unresolved world action; inspect current world state and reconcile before new turns")
         self.run_id = repository.start_run()
         self.ordinal = 0
-        self.completed_count = len(self.recovered["completed_turn_ids"])
+        self.completed_count = self.recovered.get("completed_count", len(self.recovered["completed_turn_ids"]))
         self.current_plan = self.recovered["plan"][1] if self.recovered["plan"] else None
         self.blocked = False
+        self._turn_lock = Lock()
 
     def turn(self, use_memory=True):
+        if not self._turn_lock.acquire(blocking=False):
+            raise ReconciliationRequired("A decision is already in progress")
+        try:
+            return self._turn(use_memory)
+        except psycopg.Error:
+            self.repository.database_failures += 1
+            raise
+        finally:
+            self._turn_lock.release()
+
+    def _turn(self, use_memory=True):
         if self.blocked or self.repository.recovery()["pending"]:
             raise ReconciliationRequired("Pending world action requires reconciliation")
         observation = self.world.observe(AGENT_ID)
         last = self.repository.recent_outcomes(1)
         previous_outcome = last[0][1] if last else None
-        from validation import validate
         if (not self.current_plan or needs_replan(previous_outcome, observation) or
                 validate(self.current_plan[0], observation) != self.current_plan[0]):
             planning_memories, _ = retrieve(
@@ -61,7 +83,13 @@ class Runner:
                 f"Needs {observation.get('needs', {})}; known resources, routes, outcomes")
             self.current_plan = plan(observation, planning_memories, previous_outcome)
             self.repository.save_plan(self.current_plan)
-        decision, memories, latency = decide(observation, self.repository, self.embedder, self.model, self.current_plan, use_memory)
+        diagnostics = {}
+        decision, memories, latency = decide(observation, self.repository, self.embedder, self.model, self.current_plan, use_memory, diagnostics)
+        latest = self.world.observe(AGENT_ID)
+        if validate(decision, latest) != decision:
+            decision = {"action": "wait"}
+            diagnostics["stale_observation_fallback"] = True
+        observation = latest
         decision = {**decision, "agent_id":AGENT_ID}
         self.ordinal += 1
         turn_id = uuid.uuid4()
@@ -71,7 +99,9 @@ class Runner:
         # The world owns resulting state; observe again rather than calculating it locally.
         resulting = self.world.observe(AGENT_ID)
         facts = factual_memories(observation, outcome, self.embedder)
-        self.repository.commit_turn(self.run_id, turn_id, self.ordinal, observation, decision, outcome, resulting, facts)
+        committed = self.repository.commit_turn(self.run_id, turn_id, self.ordinal, observation, decision, outcome, resulting, facts)
+        if not committed:
+            raise ReconciliationRequired("Duplicate turn commit refused")
         self.blocked = False
         self.completed_count += 1
         if outcome.get("success"):
@@ -92,7 +122,8 @@ class Runner:
             recent = self.repository.recent_outcomes(self.reflection_interval)
             self.repository.save_reflection(reflect(recent), [t for t, _ in recent])
         return {"turn_id":turn_id, "decision":decision, "outcome":outcome,
-                "retrieved_memories":memories, "retrieval_latency_ms":latency}
+                "retrieved_memories":memories, "retrieval_latency_ms":latency,
+                "diagnostics": diagnostics, "observation": observation}
 
     def close(self):
         with self.repository._connect() as conn:

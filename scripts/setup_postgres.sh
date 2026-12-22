@@ -3,7 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${STARSH_DB_PASSWORD:?Set STARSH_DB_PASSWORD in the environment}"
 service postgresql start
-runuser -u postgres -- psql -v ON_ERROR_STOP=1 -v role_password="$STARSH_DB_PASSWORD" <<'SQL'
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 <<'SQL'
+\getenv role_password STARSH_DB_PASSWORD
 SELECT format('CREATE ROLE starsh_agent_1 LOGIN PASSWORD %L', :'role_password')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='starsh_agent_1') \gexec
 SELECT format('ALTER ROLE starsh_agent_1 PASSWORD %L', :'role_password') \gexec

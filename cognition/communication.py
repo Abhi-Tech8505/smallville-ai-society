@@ -1,5 +1,8 @@
 """Scripted peer communication uses only the common action contract."""
-from validation import validate
+try:
+    from ..validation import validate
+except ImportError:
+    from validation import validate
 
 def incoming(observation):
     return [event for event in observation.get("events", []) if event.get("type") == "message"]

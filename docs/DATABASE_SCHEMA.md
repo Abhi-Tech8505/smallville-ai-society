@@ -1,0 +1,5 @@
+# Database schema
+
+`migrations/001_initial.sql` creates Agent 1 scoped runs, completed turns, observations, decisions, outcomes, current state, memories, 384 dimension pgvector embeddings, reflection records, plans, communication events, and pending actions. `(run_id, ordinal)` and `turn_id` prevent duplicate committed turns. One transaction writes each completed turn and clears its pending action. Run `bash scripts/migrate.sh` after `bash scripts/setup_postgres.sh` with `STARSH_DB_PASSWORD` set. Set `DATABASE_URL` for the `starsh_agent_1` role; do not store its password in files. For an isolated test database, call `starsh_ai.memory.database.migrate(dsn)` before tests. Back up with `STARSH_DB_BACKUP_DIR=/external/path bash scripts/backup_db.sh`; restore with `bash scripts/restore_db.sh /external/path/dump` after checking the target database.
+
+`migrations/002_memory_limit_index.sql` adds the recent-memory index. A committed turn prunes memories beyond the newest 10,000 for Agent 1; embeddings cascade on deletion. Historical observations and outcomes remain in completed turns.

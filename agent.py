@@ -1,10 +1,17 @@
 """Agent 1 entry point and injectable world integration."""
 
-from config import Settings
-from memory.repository import Repository
-from memory.embeddings import Embedder
-from inference import DecisionModel
-from simulation.runner import Runner
+try:
+    from .config import Settings
+    from .memory.repository import Repository
+    from .memory.embeddings import Embedder
+    from .inference import DecisionModel
+    from .simulation.runner import Runner
+except ImportError:  # direct script execution
+    from config import Settings
+    from memory.repository import Repository
+    from memory.embeddings import Embedder
+    from inference import DecisionModel
+    from simulation.runner import Runner
 
 def create_agent(world, settings=None):
     settings = settings or Settings.from_env()

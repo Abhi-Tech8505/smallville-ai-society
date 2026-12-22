@@ -7,3 +7,4 @@
 - The world owns authoritative state. Model output must be validated before application.
 - Keep credentials, tokens, model files, caches, database contents, and virtual environments out of Git and backups.
 - Report actual test and inference results; do not infer GPU use from GPU presence alone.
+- Run continuous tests with an injected WorldInterface; verify heartbeat rows and database turns before claiming acceptance.

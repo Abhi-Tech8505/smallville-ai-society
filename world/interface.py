@@ -1,1 +1,6 @@
-"""WorldInterface is implemented in phase 2."""
+"""Replaceable authoritative world boundary."""
+from typing import Protocol
+
+class WorldInterface(Protocol):
+    def observe(self, agent_id: str) -> dict: ...
+    def apply(self, decision: dict) -> dict: ...

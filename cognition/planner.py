@@ -1,6 +1,9 @@
 """Short plans generated from current needs; each action is revalidated at execution."""
 import re
-from validation import validate
+try:
+    from ..validation import validate
+except ImportError:
+    from validation import validate
 
 def plan(observation, memories=(), previous_outcome=None):
     needs = observation.get("needs", {})

@@ -9,6 +9,7 @@ AGENT_ID = "agent_1"
 class Repository:
     def __init__(self, dsn):
         self.dsn = dsn
+        self.database_failures = 0
 
     def _connect(self):
         conn = connect(self.dsn)
@@ -23,8 +24,10 @@ class Repository:
 
     def prepare(self, run_id, turn_id, ordinal, observation, decision):
         with self._connect() as conn:
-            conn.execute("INSERT INTO pending_world_actions VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                         (turn_id, run_id, AGENT_ID, ordinal, json.dumps(observation), json.dumps(decision)))
+            cursor = conn.execute("INSERT INTO pending_world_actions VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                                  (turn_id, run_id, AGENT_ID, ordinal, json.dumps(observation), json.dumps(decision)))
+            if cursor.rowcount != 1:
+                raise RuntimeError("Pending action already exists; refusing to apply twice")
 
     def commit_turn(self, run_id, turn_id, ordinal, observation, decision, outcome, state, memories=()):
         with self._connect() as conn:
@@ -46,6 +49,9 @@ class Repository:
                     if memory.get("embedding") is not None:
                         cur.execute("INSERT INTO embeddings(memory_id,agent_id,model,embedding) VALUES(%s,%s,%s,%s)",
                                     (memory_id, AGENT_ID, memory["model"], memory["embedding"]))
+                cur.execute("""DELETE FROM memories WHERE id IN
+                    (SELECT id FROM memories WHERE agent_id=%s
+                     ORDER BY created_at DESC,id DESC OFFSET 10000)""", (AGENT_ID,))
                 for event in observation.get("events", []):
                     if event.get("type") == "message":
                         cur.execute("INSERT INTO communication_events(id,agent_id,turn_id,direction,peer_id,message) VALUES(%s,%s,%s,'received',%s,%s)",
@@ -59,14 +65,16 @@ class Repository:
     def recovery(self):
         with self._connect() as conn:
             state = conn.execute("SELECT state,last_turn_id FROM agent_state WHERE agent_id=%s", (AGENT_ID,)).fetchone()
-            turns = conn.execute("SELECT turn_id FROM completed_turns WHERE agent_id=%s", (AGENT_ID,)).fetchall()
+            completed_count = conn.execute("SELECT count(*) FROM completed_turns WHERE agent_id=%s", (AGENT_ID,)).fetchone()[0]
+            turns = conn.execute("SELECT turn_id FROM completed_turns WHERE agent_id=%s ORDER BY committed_at DESC LIMIT 10000", (AGENT_ID,)).fetchall()
             observations = conn.execute("SELECT payload FROM observations WHERE agent_id=%s ORDER BY created_at DESC LIMIT 10", (AGENT_ID,)).fetchall()
             memories = conn.execute("SELECT id,memory_text,created_at FROM memories WHERE agent_id=%s ORDER BY created_at DESC LIMIT 20", (AGENT_ID,)).fetchall()
             plan = conn.execute("SELECT id,steps FROM plans WHERE agent_id=%s AND status='active' ORDER BY created_at DESC LIMIT 1", (AGENT_ID,)).fetchone()
             reflections = conn.execute("SELECT reflection,source_turn_ids FROM reflection_records WHERE agent_id=%s ORDER BY created_at DESC LIMIT 5", (AGENT_ID,)).fetchall()
             pending = conn.execute("SELECT turn_id,run_id,ordinal,observation,decision FROM pending_world_actions WHERE agent_id=%s", (AGENT_ID,)).fetchall()
         return {"state": state[0] if state else None, "last_turn_id": state[1] if state else None,
-                "completed_turn_ids": {r[0] for r in turns}, "recent_observations": [r[0] for r in observations],
+                "completed_turn_ids": {r[0] for r in turns}, "completed_count": completed_count,
+                "recent_observations": [r[0] for r in observations],
                 "memories": memories, "plan": plan, "reflections": reflections, "pending": pending}
 
     def save_plan(self, steps):

@@ -24,6 +24,7 @@ fi
 service postgresql start
 bash scripts/setup_postgres.sh
 if ! curl -fsS http://127.0.0.1:11434/api/version >/dev/null 2>&1; then
+  mkdir -p logs
   OLLAMA_HOST=127.0.0.1:11434 setsid -f ollama serve > logs/ollama.log 2>&1 < /dev/null
   for _ in {1..30}; do
     curl -fsS http://127.0.0.1:11434/api/version >/dev/null 2>&1 && break

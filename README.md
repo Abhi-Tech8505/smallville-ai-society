@@ -1,5 +1,15 @@
 # Starsh AI — Agent 1
 
+Agent 1 is an independently importable package. Import `starsh_ai.agent.create_agent` from the parent directory; pass a world with `observe(agent_id)` and `apply(decision)`. Importing the package starts no services.
+
+## Run and evaluate
+
+From `/content/starsh_ai`, set `DATABASE_URL` to the Agent 1 PostgreSQL database and ensure Ollama serves `qwen2.5:1.5b` and `all-minilm`. Run `PYTHONPATH=/content .venv/bin/python -m starsh_ai.simulation.cli --world-factory starsh_ai.world.mock_world:create_world --seconds 60 --log logs/smoke_60s.jsonl`. This local mock is for Agent 1 testing only. Replace the factory with a future external world module. Run `PYTHONPATH=/content/starsh_ai:/content .venv/bin/python -m pytest -q` and `PYTHONPATH=. .venv/bin/python evaluation/run_scenarios.py` for tests and scripted evidence.
+
+See [docs/TESTING.md](docs/TESTING.md) for 5, 15, and 60 minute commands and acceptance criteria. `evaluation/results/` contains labeled scripted and real-model evidence. These trajectories are candidates for future human review, not approved training data.
+
+Measured results from this phase are in [docs/ACCEPTANCE_REPORT.md](docs/ACCEPTANCE_REPORT.md). The 60-second and five-minute real-model runs passed their heartbeat and database checks. The 15-minute and one-hour acceptance runs remain unexecuted.
+
 Agent 1 runs independently against an injected world with `observe(agent_id)` and `apply(decision)`. The world owns authoritative state. Model and plan actions are validated against the latest observation. No other agent or shared Pygame world is implemented here.
 
 ## Colab setup
