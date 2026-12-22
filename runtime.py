@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from threading import Event, Lock, Thread
 from time import monotonic
 import sys
+from monitor import Monitor
 
 
 class Interrupted(RuntimeError):
@@ -16,6 +17,7 @@ class Runtime:
         self.lock = Lock()
         self.stop = Event()
         self.failure = None
+        self.monitor = Monitor(store)
 
     def __enter__(self):
         self.previous = monotonic()
@@ -25,16 +27,30 @@ class Runtime:
         return self
 
     def _sync(self, now):
-        # Split delayed frames at each real-second boundary, even when paused.
+        # Only the most recent due boundary gets a real heartbeat.
         if self.failure:
             raise Interrupted("Heartbeat failed; restart from last commit") from self.failure
-        if now >= self.deadline + 1:
-            print(f"LOGGING DELAY: {now-self.deadline:.2f}s behind", file=sys.stderr)
-        while now >= self.deadline:
-            self.world.update(self.deadline - self.previous)
-            self.previous = self.deadline
-            self.store.save(heartbeat=True)
-            self.deadline += 1
+        if now >= self.deadline:
+            late = now-self.deadline
+            missed = int(late)
+            self.monitor.missed += missed
+            if late > .15:
+                print(f"LOGGING DELAY: {late:.3f}s behind, {missed} intervals missed", file=sys.stderr)
+            boundary = self.deadline + missed
+            self.world.update(boundary - self.previous)
+            self.previous = boundary
+            try:
+                self.store.save(heartbeat=True,recover=True)
+            except Exception as error:
+                self.failure = error
+                self.stop.set()
+                raise
+            self.monitor.report()
+            end = monotonic()
+            if end-boundary > .15:
+                print(f"Delayed checkpoint by {end-boundary:.3f}s",file=sys.stderr)
+            self.deadline = end+1 if end-boundary>.5 else boundary+1
+            self.monitor.missed += int(max(0,end-boundary))
         self.world.update(now - self.previous)
         self.previous = now
 
@@ -62,4 +78,5 @@ class Runtime:
         self.thread.join()
         if kind is None:
             self._sync(monotonic())
-            self.store.save()
+            self.store.save(recover=True)
+            self.monitor.report(True)

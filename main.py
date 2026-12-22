@@ -1,4 +1,6 @@
 from collections import Counter
+from automation import BASIC_AUTO, MANUAL
+import os
 from contextlib import nullcontext
 from uuid import uuid4
 from time import perf_counter, sleep
@@ -17,6 +19,9 @@ from resources import ResourceManager
 from interactions import World
 from walker import draw_walker
 from atmosphere import Atmosphere
+from environment import Calendar, config
+from environment_panel import EnvironmentPanel
+from viewport import Display, PREFERENCES, POINTER_EVENTS, logical_point
 
 ARROWS = {pg.K_LEFT: (-1,0), pg.K_RIGHT: (1,0),
           pg.K_UP: (0,-1), pg.K_DOWN: (0,1)}
@@ -37,13 +42,16 @@ def tile_at(position):
     return None
 
 
-def main(initial_seconds=0, runtime=None):
+def main(initial_seconds=0, runtime=None, display_path=PREFERENCES):
+    # Let SDL use the monitor's physical pixels even with Windows scaling enabled.
+    os.environ.setdefault("SDL_WINDOWS_DPI_AWARENESS","permonitorv2")
     pg.display.init()
     pg.font.init()
     try:
-        screen = pg.display.set_mode(WINDOW)
+        display = Display(display_path)
+        screen = display.canvas
         pg.display.set_caption("Smallville | Willow Creek")
-        world = runtime.world if runtime else World(ResourceManager(make_map()))
+        world = runtime.world if runtime else World(ResourceManager(make_map()),cycle=Calendar(config()))
         resources = world.resources
         grid = resources.grid
         counts = Counter(tile for row in grid for tile in row)
@@ -63,8 +71,16 @@ def main(initial_seconds=0, runtime=None):
         menu = CraftMenu(world)
         build = BuildMenu(world)
         farm = FarmMenu()
-        pointer = pg.mouse.get_pos() if pg.mouse.get_focused() else None
-        selected = picker.target(pointer, tile_at(pointer)) if pointer else None
+        editor = None
+        def pick(point):
+            if point is None or menu.covers(point):
+                return None, None
+            tile = tile_at(point)
+            if resources.structure_at(tile) or tile in world.farm.plots:
+                return point, tile
+            return point, picker.target(point,tile)
+
+        pointer, selected = pick(display.pointer())
         lines = False
         previous = perf_counter()
         while True:
@@ -76,6 +92,35 @@ def main(initial_seconds=0, runtime=None):
                 for event in pg.event.get():
                     if event.type == pg.QUIT:
                         return
+                    if event.type == pg.KEYDOWN and event.key == pg.K_F11:
+                        if not getattr(event,"repeat",False):
+                            display.switch(not display.fullscreen)
+                            if editor:
+                                editor.fullscreen = display.fullscreen
+                            held.clear()
+                            pointer, selected = pick(display.pointer())
+                        continue
+                    if event.type in (pg.VIDEORESIZE,pg.WINDOWSIZECHANGED,pg.WINDOWRESIZED,
+                                      pg.WINDOWMAXIMIZED,pg.WINDOWRESTORED):
+                        display.refresh()
+                        pointer, selected = pick(display.pointer())
+                        continue
+                    if event.type in POINTER_EVENTS:
+                        pos = logical_point(display.rect,event.pos)
+                        if pos is None:
+                            pointer = selected = None
+                            continue
+                        event = pg.event.Event(event.type,dict(event.dict,pos=pos))
+                    if editor:
+                        if editor.handle(event):
+                            editor = None
+                            pointer, selected = pick(display.pointer())
+                        continue
+                    if event.type == pg.KEYDOWN and event.key == pg.K_F10:
+                        editor = EnvironmentPanel(world,display)
+                        held.clear()
+                        farm.open = build.open = menu.open = False
+                        continue
                     if event.type == pg.WINDOWLEAVE:
                         pointer = None
                         selected = None
@@ -84,14 +129,32 @@ def main(initial_seconds=0, runtime=None):
                     if event.type == pg.KEYUP and event.key in held:
                         held.remove(event.key)
                     if event.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN):
-                        if menu.covers(event.pos):
-                            pointer = selected = None
-                        else:
-                            pointer = event.pos
-                            tile = tile_at(pointer)
-                            selected = tile if resources.structure_at(tile) or tile in world.farm.plots else picker.target(pointer, tile)
+                        pointer, selected = pick(event.pos)
                     keydown = event.type == pg.KEYDOWN and not getattr(event,"repeat",False)
                     left = event.type == pg.MOUSEBUTTONDOWN and event.button == 1
+                    if keydown and event.key == pg.K_a:
+                        mode = world.entities[active].control.mode
+                        world.set_mode(active,BASIC_AUTO if mode==MANUAL else MANUAL)
+                        held.clear()
+                        farm.open = build.open = menu.open = False
+                        panel.show_controls = True
+                        continue
+                    if keydown and event.key == pg.K_v:
+                        panel.show_controls = not panel.show_controls
+                        continue
+                    if keydown and pg.K_1 <= event.key <= pg.K_3:
+                        active = f"E{event.key - pg.K_1 + 1}"
+                        movement = world.entities[active].movement
+                        held.clear()
+                        if world.entities[active].control.mode != MANUAL:
+                            farm.open = build.open = menu.open = False
+                        continue
+                    if world.entities[active].control.mode != MANUAL:
+                        # Global display, inspection and clock commands stay available.
+                        if left and event.pos[1] < HEADER:
+                            panel.clock_click(event.pos)
+                        if not keydown or event.key not in (pg.K_ESCAPE,pg.K_TAB,pg.K_g,pg.K_p,pg.K_i):
+                            continue
                     if keydown and event.key == pg.K_f:
                         farm.open = not farm.open
                         build.open = menu.open = False
@@ -162,10 +225,6 @@ def main(initial_seconds=0, runtime=None):
                         if resources.at(selected):
                             panel.feedback("Debug", world.debug_collect(selected))
                     if event.type == pg.KEYDOWN:
-                        if pg.K_1 <= event.key <= pg.K_3:
-                            active = f"E{event.key - pg.K_1 + 1}"
-                            movement = world.entities[active].movement
-                            held.clear()
                         if event.key == pg.K_i:
                             chosen[active] += 1
                         if event.key == pg.K_TAB:
@@ -205,8 +264,7 @@ def main(initial_seconds=0, runtime=None):
                 if current != depleted:
                     depleted = current
                     base = render_map(grid, False, depleted, picker)
-                    if pointer:
-                        selected = picker.target(pointer, tile_at(pointer))
+                    pointer, selected = pick(pointer)
                     maps = {False: base, True: with_grid(base)}
                 screen.blit(maps[lines], (0, HEADER))
                 draw_plots(screen,world.farm)
@@ -216,16 +274,25 @@ def main(initial_seconds=0, runtime=None):
                 panel.build = build
                 for entity in world.entities.values():
                     draw_walker(screen, entity.movement, overlay and entity.id == active)
-                atmosphere.draw(screen, world.clock)
+                if editor:
+                    editor.preview.tick = world.clock.tick
+                    editor.preview._phase = world.clock._phase
+                    editor.preview.offset = editor.hour*60-editor.preview.elapsed_seconds*1440/editor.preview.cycle.day_seconds
+                atmosphere.draw(screen, editor.preview if editor else world.clock)
                 for entity in world.entities.values():
                     panel.badge(screen, entity)
                 panel.draw(screen, grid, selected, lines, movement, overlay)
-                menu.draw(screen, panel)
-                build.draw(screen,panel,tile_at(pointer) if pointer else None)
+                if world.entities[active].control.mode == MANUAL:
+                    menu.draw(screen, panel)
+                    build.draw(screen,panel,tile_at(pointer) if pointer else None)
                 if farm.open:
                     farm.draw(screen,panel,tile_at(pointer) if pointer else None)
                 panel.floating_notice(screen)
-            pg.display.flip()
+                if editor:
+                    editor.draw(screen,panel)
+            display.present()
+            if runtime:
+                runtime.monitor.frames += 1
             sleep(max(0, 1/FPS - (perf_counter()-start)))
     finally:
         pg.quit()
@@ -246,10 +313,10 @@ def launch():
         main()
         return
     try:
-        with Store(args.run, args.test) as store, Runtime(store) as runtime:
+        with Store(args.run, args.test, configured=True) as store, Runtime(store) as runtime:
             print("Logging to",store.database,store.run_id,"from tick",store.world.clock.tick)
             main(runtime=runtime)
-    except (psycopg.Error, WriterBusy, Interrupted) as exc:
+    except (psycopg.Error, WriterBusy, Interrupted, ValueError) as exc:
         raise SystemExit(f"LOGGING INTERRUPTED: {exc}") from exc
 
 

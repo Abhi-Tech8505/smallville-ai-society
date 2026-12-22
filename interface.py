@@ -9,6 +9,7 @@ from navigation import manhattan
 from resources import SOURCES
 from crafting import item_label
 from construction import CHEST, SHELTER, FIRE
+from automation import MANUAL, MODES
 
 WHITE = "#eff2f5"
 MUTED = "#9ba9bb"
@@ -22,6 +23,7 @@ class Panel:
     def __init__(self, counts, world):
         self.notice = None
         self.show_terrain = False
+        self.show_controls = any(e.control.mode != MANUAL for e in world.entities.values())
         self.world = world
         self.resources = world.resources
         self.fonts = {n: pg.font.Font(pg.font.match_font("arial",bold=n in (12,19,21)), n)
@@ -35,7 +37,7 @@ class Panel:
         self.text("Smallville",53,8,21)
         self.text("Willow Creek",198,11,16,MUTED)
         self.text(f"SEED {SEED}",296,16,12,MINT)
-        self.text("1-3   Select     Arrows   Move     Right click   Route     Esc   Exit",373,15,14)
+        self.text("1-3   Select    Arrows   Move    Right click   Route    F10   Settings",363,15,14)
         self.run_button = pg.Rect(1080,8,82,32)
         self.pause_button = pg.Rect(1172,8,94,32)
         self.text("Terrain",984,53,19)
@@ -52,7 +54,7 @@ class Panel:
             self.static.blit(icon,(x,y))
             self.text(kind,x+29,y+3,14)
             self.text(str(counts[kind]),x+128,y+3,14,WHITE,True)
-        self.text("WORLD EVENTS",984,311,12,MUTED)
+        self.text("EVENTS     V   Controls     A   Auto / Manual",984,311,12,MUTED)
         self.text("TILE INSPECTOR",984,410,12,MUTED)
         pg.draw.rect(self.static,CARD,(984,430,272,134),border_radius=10)
         self.text("C   Collect nearby",984,570,14,MINT)
@@ -72,10 +74,12 @@ class Panel:
     def draw_clock(self, screen):
         clock = self.world.clock
         self.text(f"Day {clock.day}    {clock.world_time}",768,3,19,WHITE,target=screen)
-        self.text(f"Tick {clock.tick}    /    {int(clock.elapsed_seconds)} s",768,27,12,MUTED,target=screen)
-        self.text(clock.weather,955,4,16,WHITE,target=screen)
-        phase = "Daylight" if clock.is_day else "Night"
-        self.text(phase if clock.running else "PAUSED",955,26,12,MINT,target=screen)
+        phase = getattr(clock,"phase_name","Daylight" if clock.is_day else "Night")
+        speed = getattr(clock,"speed",1)
+        self.text(f"Tick {clock.tick}    {speed:g}x    {phase if clock.running else 'Paused'}",768,27,12,MUTED,target=screen)
+        mode = "Auto" if getattr(clock,"mode","automatic")=="automatic" else "Manual"
+        self.text(f"{clock.weather}   {mode}",943,5,14,WHITE,target=screen)
+        self.text(getattr(clock,"active_season","Legacy"),943,25,14,MINT,target=screen)
         for rect,label,lit,color in [(self.run_button,"Run",clock.running,"#198550"),
                                      (self.pause_button,"Pause",not clock.running,"#aa632d")]:
             pg.draw.rect(screen,color if lit else "#384352",rect,border_radius=6)
@@ -182,6 +186,25 @@ class Panel:
         label = self.fonts[size].render(value,True,color)
         (target or self.static).blit(label,(x-label.get_width() if right else x,y))
 
+    def controls(self,screen,entity):
+        screen.fill("#191c23",(WIDTH,306,320,102))
+        self.text("A   Auto / Manual",984,308,12,GOLD,target=screen)
+        self.text("V   Events",1256,308,12,MUTED,True,screen)
+        for i,e in enumerate(self.world.entities.values()):
+            y = 325+20*i
+            color = GOLD if e.id == self.active else WHITE
+            if e.id == self.active:
+                pg.draw.rect(screen,CARD,(977,y-1,286,20),border_radius=4)
+            self.text(e.id,984,y,14,color,target=screen)
+            self.text(MODES[e.control.mode],1018,y,14,MINT,target=screen)
+            goal = e.control.goal
+            if e.incapacitated:
+                goal = "Incapacitated"
+            elif e.control.mode==MANUAL:
+                goal = "Resting" if e.resting else "Moving" if e.movement.path else "Idle"
+            self.text(goal,1256,y,14,color,True,screen)
+        self.text("Last   "+entity.control.last[:34],984,387,14,MUTED,target=screen)
+
     def draw(self,screen,grid,selected,lines,movement,overlay):
         for area in [(0,0,WINDOW[0],HEADER),(WIDTH,HEADER,WINDOW[0]-WIDTH,WINDOW[1]-HEADER)]:
             screen.blit(self.static,area[:2],area)
@@ -195,13 +218,22 @@ class Panel:
         color = "#ffba86" if status in ("Blocked","Unreachable","Incapacitated") else MINT
         effects = self.world.effects(self.active)
         tags = [title for key,title in (("warm","Warm"),("sheltered","Sheltered")) if effects[key]]
-        self.text(f"{self.active}   /   " + (" + ".join(tags) or "Selected"),984,167,16,GOLD,target=screen)
+        label = f"{self.active}   /   {MODES[entity.control.mode]}"
+        self.text(label,984,167,16,GOLD,target=screen)
+        if tags:
+            self.text(" + ".join(tags),1200,235,12,MINT,True,screen)
         self.text(status,1256,169,14,color,True,screen)
-        for y,pos,title in [(190,movement.position,"Position"),(210,movement.destination,"Destination")]:
+        dest = movement.destination if entity.control.mode==MANUAL or movement.path else None
+        for y,pos,title in [(190,movement.position,"Position"),(210,dest,"Destination")]:
             value = f"Col {pos[0]+1}   Row {pos[1]+1}" if pos else "-"
             self.text(title,984,y,14,MUTED,target=screen)
             self.text(value,1256,y,14,WHITE,True,screen)
         self.inventory(screen,entity)
+        if entity.control.mode != MANUAL:
+            screen.fill("#191c23",(WIDTH,565,320,85))
+            self.text("A   Return to manual",984,572,16,GOLD,target=screen)
+            self.text("1-3   Select character",984,596,14,target=screen)
+            self.text("V   Events / controls     Tab   Terrain",984,620,14,MUTED,target=screen)
         sources = self.world.accessible_resources(self.active)
         self.accessible(screen,sources)
         self.text(f"{len(sources)} in reach",1256,408,14,MINT,True,screen)
@@ -211,14 +243,20 @@ class Panel:
             self.text(event.actor,1030,y,14,MINT,target=screen)
             color = "#ffba86" if event.action in ("rejected","survival") else WHITE
             self.text(event.text[:23],1076,y,14,color,target=screen)
+        if self.show_controls:
+            self.controls(screen,entity)
         if self.notice and monotonic() < self.notice[0]:
             _,message,ok = self.notice
             self.text(message,998,539,14,MINT if ok else "#ffba86",target=screen)
         if selected is None and sources:
             selected = sources[0].position
+        manual = entity.control.mode == MANUAL
         hint = "Move next to a resource to use it"
         if entity.incapacitated:
             hint = "Incapacitated. Select another entity."
+        elif not manual:
+            target = entity.control.target
+            hint = f"Target   Col {target[0]+1}   Row {target[1]+1}" if target else entity.control.goal
         elif entity.resting:
             hint = "Press R to stop resting"
         elif sources:
@@ -233,7 +271,7 @@ class Panel:
             self.text(f"{plot.crop}   /   {plot.stage(rules)}",998,438,19,GOLD,target=screen)
             self.text(f"Growth {plot.progress}/{rules.duration(plot.crop)}    Soil {plot.moisture}/{rules.capacity}",
                       998,472,16,WATER,target=screen)
-            self.text("Walkable     F   Farming",998,503,14,MINT,target=screen)
+            self.text("Walkable     F   Farming" if manual else "Walkable",998,503,14,MINT,target=screen)
             pg.draw.rect(screen,GOLD,(x*TILE,HEADER+y*TILE,TILE,TILE),2)
             return
         building = self.resources.structure_at(selected)
@@ -243,12 +281,13 @@ class Panel:
             if building.kind == CHEST:
                 item = self.build.chest_item(building)
                 contents = f"{item_label(item)} x {building.inventory[item]}" if item else "Empty"
-                self.text(f"{contents}     O   Cycle",998,467,14,GOLD,target=screen)
-                self.text("J   Deposit selected     L   Withdraw",998,491,14,target=screen)
+                self.text(contents+("     O   Cycle" if manual else ""),998,467,14,GOLD,target=screen)
+                if manual:
+                    self.text("J   Deposit selected     L   Withdraw",998,491,14,target=screen)
                 nearby = manhattan(entity.position,selected)==1
-                self.text("Adjacent" if nearby else "Move beside chest",998,514,14,MINT if nearby else MUTED,target=screen)
+                self.text("Adjacent" if nearby else "Out of reach",998,514,14,MINT if nearby else MUTED,target=screen)
             else:
-                info = {FIRE:"Warmth within two tiles",SHELTER:"Stand inside and press R to rest"}
+                info = {FIRE:"Warmth within two tiles",SHELTER:"Double recovery while resting inside"}
                 self.text(info.get(building.kind,"Walkable river crossing"),998,473,14,MINT,target=screen)
                 self.text(f"Built by {building.builder}",998,503,14,MUTED,target=screen)
             pg.draw.rect(screen,GOLD,(x*TILE,HEADER+y*TILE,TILE,TILE),2)
@@ -275,6 +314,8 @@ class Panel:
             ready = "Ready   C Collect"
             if resource.resource_type == "Water":
                 ready += "   /   D Drink"
+            if not manual:
+                ready = "In reach"
             outline = "#ffba86" if reason else WATER if resource.resource_type == "Water" else MINT
             self.text(f"{self.active}   {reason or ready}",998,512,14,outline,target=screen)
         else:

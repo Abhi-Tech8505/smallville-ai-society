@@ -1,5 +1,6 @@
 """Local, single-threaded world rules. No display or input dependencies."""
 from collections import Counter, deque
+from automation import AutoRules, Control, MANUAL, BASIC_AUTO, EXTERNAL_AGENT, MODES, decide
 from dataclasses import dataclass, field
 
 from navigation import Movement, find_path, manhattan, neighbors
@@ -39,6 +40,10 @@ class Entity(Vitals):
     inventory: Counter = field(default_factory=Counter)
     inbox: deque = field(default_factory=deque)
     drunk: int = 0
+    control: Control = field(default_factory=Control)
+
+    def accepts(self, controller):
+        return self.control.mode == controller and controller != EXTERNAL_AGENT
 
     @property
     def position(self):
@@ -74,7 +79,8 @@ class Occupancy:
 
 class World:
     def __init__(self, resources, spawns=SPAWNS, cycle=None, rules=None, recipes=RECIPES,
-                 blueprints=BLUEPRINTS, structures=(), farm=None):
+                 blueprints=BLUEPRINTS, structures=(), farm=None, auto_rules=AutoRules()):
+        self.auto_rules = auto_rules
         self.farm = farm if farm is not None else Farm()
         self.recipes = registry(recipes)
         self.blueprints = registry(blueprints)
@@ -83,7 +89,7 @@ class World:
             resources.place(structure)
             self.structures[structure.tiles[0]] = structure
         self.rules = rules or SurvivalRules()
-        self.clock = Simulation() if cycle is None else Simulation(cycle)
+        self.clock = cycle if isinstance(cycle,Simulation) else Simulation() if cycle is None else Simulation(cycle)
         self.resources = resources
         self.entities = {}
         self.events = deque(maxlen=80)
@@ -101,6 +107,7 @@ class World:
                             thirst=self.rules.points(self.rules.initial_thirst),
                             energy=self.rules.maximum, health=self.rules.maximum)
             entity.movement.can_move = entity.mobile
+            entity.movement.accepts = entity.accepts
             self.entities[key] = entity
         self._event("spawn", "World", f"{len(self.entities)} entities ready")
 
@@ -116,6 +123,17 @@ class World:
     def update(self, seconds):
         self.clock.advance(seconds, self._move, self.resources, self._event, self._tick)
 
+    def set_mode(self, actor, mode):
+        if mode not in MODES:
+            raise ValueError("Unknown control mode")
+        e = self.entities[actor]
+        if mode == e.control.mode:
+            return
+        if e.movement.path:
+            e.movement.finish_step()
+        e.control = Control(mode=mode,explore_at=self.clock.tick+1)
+        self._event("control",actor,MODES[mode])
+
     def _tick(self):
         self.farm.tick(self.clock.weather == "Rainy", self._event)
         for entity in self.entities.values():
@@ -124,6 +142,9 @@ class World:
                 self._event("survival", entity.id, notice)
             if entity.incapacitated and entity.movement.status != "Incapacitated":
                 entity.movement.stop("Incapacitated")
+        for entity in self.entities.values():
+            if entity.control.mode == BASIC_AUTO:
+                decide(self,entity)
 
     def _move(self, seconds):
         for entity in self.entities.values():
@@ -183,6 +204,7 @@ class World:
         if type(radius) is not int or radius < 0:
             raise ValueError("Expected a nonnegative integer radius")
         return dict(position=self.entities[actor].position,
+                    mode=self.entities[actor].control.mode, goal=self.entities[actor].control.goal,
                     plots=[plot.observe(pos, self.farm.rules)
                            for pos, plot in self.farm.plots.items()
                            if manhattan(self.entities[actor].position, pos) <= radius],
@@ -260,7 +282,7 @@ class World:
         return None
 
     def interact(self, request_id, actor, action, target=None, *, amount=DEFAULT_AMOUNT, item=None,
-                 text=None, nearby=False):
+                 text=None, nearby=False, controller=MANUAL):
         """Omit amount to use a tool. Explicit quantities are exact. Craft one per command."""
         automatic_yield = amount is DEFAULT_AMOUNT
         if automatic_yield:
@@ -278,6 +300,8 @@ class World:
         if not isinstance(actor, str) or actor not in self.entities:
             return reject("Unknown entity")
         entity = self.entities[actor]
+        if not entity.accepts(controller):
+            return reject("Control mode mismatch")
         if entity.incapacitated:
             return reject("Incapacitated")
         if entity.resting and action != "rest":

@@ -61,6 +61,7 @@ class Movement:
             raise ValueError("Movement requires a walkable start and positive speed")
         self.world = world
         self.can_move = can_move
+        self.accepts = None
         self.position = start
         self.speed = speed
         self.path = deque()
@@ -78,7 +79,16 @@ class Movement:
             return first
         return self.position
 
-    def navigate(self, target):
+    def finish_step(self):
+        """Cancel queued steps without snapping back during a control handoff."""
+        if self.progress:
+            self.destination = self._redirect()
+        else:
+            self.stop("Ready")
+
+    def navigate(self, target, *, controller="MANUAL"):
+        if self.accepts and not self.accepts(controller):
+            return False
         if self.can_move and not self.can_move():
             return False
         start = self._redirect()
@@ -93,6 +103,8 @@ class Movement:
         return True
 
     def step(self, direction):
+        if self.accepts and not self.accepts("MANUAL"):
+            return False
         if self.can_move and not self.can_move():
             return False
         if direction not in DIRECTIONS:

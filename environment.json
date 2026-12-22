@@ -1,0 +1,55 @@
+{
+  "time": {
+    "world_day_real_seconds": 86400,
+    "start_hour": 8,
+    "dawn": "05:30",
+    "sunrise": "06:00",
+    "daytime": "09:00",
+    "afternoon": "12:00",
+    "evening": "18:00",
+    "night": "19:00",
+    "simulation_speed": 1,
+    "sync_with_real_clock": false
+  },
+  "seasons": {
+    "enabled": true,
+    "current": "Summer",
+    "season_duration_world_days": 30,
+    "automatic_rotation": true
+  },
+  "weather": {
+    "seed": 41,
+    "mode": "automatic",
+    "manual_condition": "Sunny",
+    "minimum_duration_world_minutes": 60,
+    "maximum_duration_world_minutes": 240,
+    "weights": {
+      "Summer": [
+        75,
+        20,
+        5
+      ],
+      "Monsoon": [
+        10,
+        25,
+        65
+      ],
+      "Winter": [
+        25,
+        65,
+        10
+      ],
+      "Spring": [
+        45,
+        35,
+        20
+      ]
+    }
+  },
+  "operations": {
+    "retries": 3,
+    "backoff_seconds": 0.25,
+    "status_seconds": 30,
+    "retention_days": null
+  }
+}

@@ -1,28 +1,33 @@
 """Deterministic physiology. Rates and thresholds are percentages of the scale."""
 from dataclasses import dataclass, fields
-from math import isfinite
+from math import isclose, isfinite
+
+
+# One active survival tick per simulation second, independent of calendar length.
+CRITICAL_TICKS = 60 * 60
+START_HUNGER, START_THIRST, SEVERE = 20, 25, 80
 
 
 @dataclass(frozen=True)
 class SurvivalRules:
     maximum: int = 100
-    initial_hunger: float = 20
-    initial_thirst: float = 25
-    hunger_rate: float = 0.125
-    thirst_rate: float = 0.25
-    walk_cost: float = 1
-    collect_cost: float = 2
-    transfer_cost: float = 1
-    apple: float = 25
-    berry: float = 10
-    water: float = 30
-    rest_rate: float = 2
-    severe: float = 80
+    initial_hunger: float = START_HUNGER
+    initial_thirst: float = START_THIRST
+    hunger_rate: float = (SEVERE - START_HUNGER) / CRITICAL_TICKS
+    thirst_rate: float = (SEVERE - START_THIRST) / CRITICAL_TICKS
+    walk_cost: float = 1 / 16
+    collect_cost: float = 1
+    transfer_cost: float = 0.5
+    apple: float = 20
+    berry: float = 8
+    water: float = 20
+    rest_rate: float = 0.5
+    severe: float = SEVERE
     low: float = 20
-    grace_seconds: int = 60
-    hunger_damage: float = 0.125
-    thirst_damage: float = 0.25
-    grain: float = 15
+    grace_seconds: int = 300
+    hunger_damage: float = 0.01
+    thirst_damage: float = 0.015
+    grain: float = 12
 
     def __post_init__(self):
         for f in fields(self):
@@ -42,8 +47,8 @@ class SurvivalRules:
 
 @dataclass(kw_only=True)
 class Vitals:
-    hunger: float = 20
-    thirst: float = 25
+    hunger: float = START_HUNGER
+    thirst: float = START_THIRST
     energy: float = 100
     health: float = 100
     hungry_seconds: int = 0
@@ -91,6 +96,12 @@ class Vitals:
             if self.energy == rules.maximum:
                 notices.append("Energy restored")
         severe = rules.points(rules.severe)
+        # Repeated fractional additions can leave 80 at 79.99999999999659.
+        # Snap only at the boundary, without rounding each tick's increase.
+        if isclose(self.hunger, severe, rel_tol=1e-12):
+            self.hunger = severe
+        if isclose(self.thirst, severe, rel_tol=1e-12):
+            self.thirst = severe
         self.hungry_seconds = self.hungry_seconds + 1 if self.hunger >= severe else 0
         self.thirsty_seconds = self.thirsty_seconds + 1 if self.thirst >= severe else 0
         previous = self.health
@@ -102,6 +113,9 @@ class Vitals:
                 if duration == rules.grace_seconds + 1:
                     notices.append(f"{name} damage started")
                 self.health = max(0, self.health - rules.points(damage))
+        # Only absorb residual roundoff from damage, never change idle health.
+        if self.health < previous and self.health <= rules.maximum * 1e-12:
+            self.health = 0
         if self.incapacitated:
             self.resting = False
             notices.append("Incapacitated")

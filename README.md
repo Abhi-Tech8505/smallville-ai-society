@@ -1,8 +1,198 @@
-# Smallville World · Phase 2.5
+# Smallville World
 
-A local Python 3.12 world simulation with an optional Pygame window and PostgreSQL recovery. The 30 × 20 map uses 32 px tiles inside a 1280 × 688 window. Three test entities accept manual or scripted inputs. No external services other than local PostgreSQL are needed.
+A local Python 3.12 world simulation with an optional Pygame window and PostgreSQL recovery. The 30 × 20 map uses 32 px tiles inside a 1280 × 688 logical window. Each of the three test characters supports manual input or local rule-based survival. No external services other than local PostgreSQL are needed.
 
-![Mature berry and grain plots by the river](phase25_mature.png)
+## Basic Auto
+
+![All three characters seeking food](basic_auto.png)
+
+New characters and older saves start in **Manual**. Select a character with
+**1**, **2** or **3** and press **A** to switch that character between Manual
+and Basic Auto. Press **1 A 2 A 3 A** on a new world to enable all three.
+**V** switches between the roster and live events. The highlighted row shows
+the selected character. The sidebar shows each mode and goal, the selected
+destination and the latest action. Coordinates in the UI start at 1.
+
+Manual character commands are disabled while Basic Auto owns the character.
+Switching modes cancels the remaining route after any step already in flight.
+Use R to wake a resting character after taking manual control. Global controls,
+including pause, F10 and F11, remain available. Pause freezes decisions,
+movement, cooldowns and survival. External Agent is an inactive reservation
+with no model, messaging service or external controls.
+
+After database setup, use either shell from the project root with the virtual
+environment active. Omit the mode flags to resume the saved modes unchanged.
+
+```powershell
+python main.py --run basic-demo
+python headless.py --test --run basic-test --auto E1 E2 E3 --seconds 600
+python headless.py --test --run basic-test --manual E2
+python soak.py --auto
+```
+
+The last command runs a separate accelerated test in the test database using
+the shipped clock defaults. It compares a full day with a halfway restart
+against an uninterrupted run. It generates no synthetic heartbeats.
+
+### Rules and configuration
+
+`automation.py` contains the controller and validated `AutoRules`. The defaults
+below are percentages of the survival scale. Timing uses active simulation
+ticks. For example, this creates a temporary world with earlier drinking and
+shorter exploration trips.
+
+```python
+from automation import AutoRules, BASIC_AUTO, MANUAL
+from environment import Calendar, config
+from interactions import World
+from resources import ResourceManager
+from terrain import make_map
+
+world = World(ResourceManager(make_map()), cycle=Calendar(config()),
+              auto_rules=AutoRules(thirst=55, radius=3))
+world.set_mode("E1", BASIC_AUTO)
+world.update(180)
+print(world.entities["E1"].control)
+world.set_mode("E1", MANUAL)
+```
+
+- Thirst and hunger trigger at 60 and stay active until at or below 45.
+  Critical needs at 75 come first. Water wins ties. Carried apples, grain
+  and berries are eaten before gathering more food.
+- At 30 energy or below, rest continues until at least 80. Nearby shelter
+  and campfire recovery bonuses are preferred. Critical hunger or thirst can
+  interrupt rest if a supply is accessible.
+- A breadth-first search ranks reachable interaction tiles by walking distance.
+  Existing A* movement routes to the chosen tile. The character checks stock
+  again on arrival and uses normal collection, eating, drinking and resting.
+- A satisfied Basic Auto character can step aside when an adjacent character
+  is waiting for food or water and has no reachable source. This one-step
+  move uses normal navigation even with exploration disabled. Manual characters
+  stay under player control. A completely blocked exit still requires space.
+- With no pressing needs, characters may explore up to four steps every 45
+  ticks and sometimes gather nearby supplies. Set radius to zero to disable
+  exploration and rest-site travel. A failed search waits eight ticks before
+  retrying that need. At most one interaction is issued per character per tick.
+- No automatic farming, building, crafting or trade occurs. Blocked or depleted
+  supplies can still prevent survival. Incapacitated characters take no actions.
+
+Snapshots include rules, mode, goal, target, active needs, cooldowns, exploration
+counter and last action alongside movement, inventory and accepted requests.
+The controller reserves request IDs of the form `basic:E1:140`. Do not reuse
+these for manual commands. Decisions do not consume weather randomness.
+
+![Environment settings and live preview](phase26_settings.png)
+
+## Window size and fullscreen
+
+Press **F11** to switch immediately between fullscreen on the current monitor
+and a resizable window. Drag a window edge or use the maximize button. In
+**F10** settings, click **Display** below the preview and choose **Apply**.
+Keyboard users can press Up from the first row, use Left or Right and press
+Enter. Cancel discards a pending display choice. F11 always acts immediately.
+
+The selected mode is shared by graphical runs on this installation in
+`display.local.json`, including offline sessions. It is separate from the world
+and PostgreSQL. A missing or unreadable preference starts in windowed mode.
+Only the mode persists across launches. Returning from fullscreen restores the
+previous window size within the session.
+
+The world and controls use a 1280 × 688 logical canvas. Nearest-neighbor
+scaling keeps the pixel art sharp. The scene is centered with unused margins
+when the window has a different aspect ratio. Margins ignore mouse clicks.
+On very small windows text becomes smaller along with the map. Maximize or
+press F11 to improve readability.
+
+## Clock and atmosphere
+
+New graphical and headless runs use [environment.json](environment.json).
+New worlds begin at 08:00 in Summer. Time advances independently of the
+computer clock at one simulation tick per real second by default. A normal
+day lasts 86,400 seconds. The local clock is never sampled for world time
+unless you opt in. PostgreSQL timestamps always use real time.
+
+| Time | Lighting |
+|---|---|
+| 00:00 | Deep midnight, day number advances |
+| 05:30 | Dawn |
+| 06:00 | Golden morning |
+| 09:00 | Natural daylight |
+| 12:00 | Bright afternoon |
+| 18:00 | Orange evening |
+| 19:00 | Moonlit night |
+
+**F10** opens Environment Settings. Click the arrows beside a value or use
+Up/Down or Tab to choose a row and Left/Right to adjust it. Preview hour
+affects the preview only. The header shows the running world. Pause before
+opening the editor to freeze the world. R reloads file defaults into the
+draft. Enter or Apply commits the validated draft to the current world.
+Escape, Cancel or F10 discards it. An invalid schedule blocks Apply.
+The next checkpoint or clean close saves the applied settings. Offline
+sessions are temporary. The editor never writes the shared JSON file.
+
+- `time.world_day_real_seconds` accepts 60–31,536,000 whole seconds at 1×.
+  The clock uses that duration divided by `simulation_speed` in real seconds.
+  Allowed speeds range from 0.01× to 120×. At 10×, 60× and 120× a normal
+  day takes 144, 24 and 12 real minutes. Speed scales movement, survival,
+  farming and regeneration ticks too. Day length alone changes the calendar.
+  Heartbeats continue at real-time speed, including during pause.
+- `start_hour` is 0–23 and applies at creation. Enter strictly increasing
+  HH:MM values from dawn through night between midnight and 23:59. Use
+  the JSON file for precise minutes, custom durations and probabilities.
+  Applying a new rate preserves the current date, time and fractional tick.
+- `sync_with_real_clock` requires 86,400 seconds and 1×. Enabling it takes
+  effect on the next unpaused startup. It aligns time of day to local time
+  once, retaining the world day number and remaining weather duration.
+  Paused saves remain frozen. There is no offline growth or ongoing clock
+  correction for daylight saving changes.
+- Existing saves supply their own calendar. Phase 2.5 and earlier saves
+  without a calendar keep the original cycle, including a saved 720-second
+  day and Clear/Cloudy/Rainy sequence. Applying F10 explicitly upgrades a
+  legacy world to the new lighting and weather model at the displayed day
+  length. Review custom legacy schedules before applying. A fresh run name
+  is the simplest way to try the defaults.
+
+### Weather and seasons
+
+Automatic weather draws from the seeded generator every 60–240 world
+minutes by default. The same condition can be drawn again. The JSON
+`weather.weights` arrays are relative Sunny, Cloudy and Rainy weights.
+Set `minimum_duration_world_minutes`, `maximum_duration_world_minutes`
+and `seed` in the weather section. Manual mode holds `manual_condition`
+until changed. Changing weather does not generate growth ticks.
+
+| Season | Sunny | Cloudy | Rainy |
+|---|---:|---:|---:|
+| Summer | 75 | 20 | 5 |
+| Monsoon | 10 | 25 | 65 |
+| Winter | 25 | 65 | 10 |
+| Spring | 45 | 35 | 20 |
+
+Rotation follows table order at midnight after 30 day boundaries. Change
+`season_duration_world_days`, `current` and `automatic_rotation` in
+`seasons`. Disabling seasons removes the tint and uses equal weights.
+Monsoon brings more frequent rain, which uses the existing soil moisture
+rule. Weather leaves collision, shelter, campfire and survival rules intact.
+Unattended characters can still become incapacitated.
+
+For a new Phase 2.6 world in Python use the following code. The low-level
+`World(resources)` and `Store(name)` defaults retain their legacy behavior
+for existing callers. Use `Store(name, configured=True)` for the CLI policy.
+
+```python
+from environment import Calendar, config, configure, edit_settings
+from interactions import World
+from resources import ResourceManager
+from terrain import make_map
+
+world = World(ResourceManager(make_map()), cycle=Calendar(config()))
+draft = edit_settings(world.clock)
+draft["weather"].update(mode="manual", manual_condition="Rainy")
+draft["time"]["simulation_speed"] = 10
+configure(world, draft)
+world.update(6)
+print(world.clock.world_time, world.clock.period, world.clock.active_season)
+```
 
 ## Windows setup
 
@@ -63,6 +253,9 @@ The desktop and headless commands use smallville_world by default. Add --test fo
 
 | Input | Effect |
 |---|---|
+| A | Switch the selected character between Manual and Basic Auto |
+| V | Switch between character controls and world events |
+| F10 | Open or close Environment Settings |
 | 1, 2, 3 | Select E1, E2, E3 |
 | Arrow keys | Move selected entity |
 | Right-click | Route via four-way A* to a tile or reachable neighbor of a blocked resource |
@@ -263,17 +456,25 @@ rest. Pause freezes all survival progression and blocks actions.
 
 | Bar | Start | Meaning on the default 0–100 scale | Change per active simulation second or action |
 |---|---:|---|---|
-| Hunger | 20 | 0 full, 100 starving | +0.125/s, apple −25, berry −10, grain −15 |
-| Thirst | 25 | 0 hydrated, 100 dehydrated | +0.25/s, drink −30 per unit |
-| Energy | 100 | 0 exhausted, 100 rested | −1 per completed tile, −2 per item collected, −1 per item transferred, +2/s resting |
-| Health | 100 | 0 incapacitated, 100 healthy | −0.125/s for prolonged hunger and −0.25/s for prolonged thirst |
+| Hunger | 20 | 0 full, 100 starving | +60/3600 per second, apple −20, berry −8, grain −12 |
+| Thirst | 25 | 0 hydrated, 100 dehydrated | +55/3600 per second, drink −20 per unit |
+| Energy | 100 | 0 exhausted, 100 rested | −0.0625 per completed tile, −1 per collection unit, −0.5 per item transferred, +0.5/s resting |
+| Health | 100 | 0 incapacitated, 100 healthy | −0.01/s for prolonged hunger and −0.015/s for prolonged thirst |
 
-Each need at or above 80 has its own 60-tick grace period. Penalties start on
-the 61st consecutive severe tick and stack. Relief below 80 resets that need's timer.
+Without food or water, both needs first reach 80 after 3,600 active ticks.
+That takes 60 minutes at 1×, 6 minutes at 10×, 1 minute at 60× or 30 seconds
+at 120×. Changing the calendar day length alone has no effect. Basic Auto
+normally intervenes at 60. At four tiles per second, continuous walking
+uses 15 energy per minute. Resting from 30 to 80 takes 100 seconds without
+bonuses, 50 inside a shelter or 40 with both shelter and warmth.
+
+Each need at or above 80 has its own 300-tick grace period. Penalties start on
+the 301st consecutive severe tick and stack to 1.5 health per minute when both
+remain critical. Relief below 80 resets that need's timer.
 Energy and health warn at 20 or below. Energy bottoms out at zero without blocking
 access to food or water. Zero health cancels the route and rest, blocks movement
 and interactions, and leaves the character occupying its last completed tile.
-There is no automatic healing, revival or automatic action selection.
+There is no automatic healing or revival. Manual characters require user input.
 
 Defaults live in survival.py. SurvivalRules.maximum sets the scale. Thresholds,
 starting needs, costs, relief and rates are percentages of that maximum.
@@ -299,14 +500,18 @@ energy and incapacitation. Normal per-second attribute changes live in the state
 snapshot. Version 2 snapshots store rules, four values, rest state and both timers.
 Version 1 saves receive initial values on load with no retroactive damage. The next
 checkpoint writes version 2 in the existing JSONB column. No SQL migration is needed.
+Unmarked version 2 snapshots matching the entire former factory preset adopt
+the new rates on load, keeping current vitals and timers. Customized presets
+retain their saved values. New snapshots mark the balance revision so even an
+explicit recreation of the original preset round-trips unchanged.
 
 ## Architecture
 
 - terrain.py defines deterministic terrain. resources.py owns stock, walkability and renewal. navigation.py supplies Manhattan A* and fractional movement.
 - interactions.py owns the World, independent entity positions, occupied tiles, inventories, delivered messages, request IDs and event creation.
-- simulation.py advances one tick per active second and 128 fixed movement steps per second. Defaults are seed 41, 08:00 start, 720 seconds per day, sunrise 06:00, sunset 18:00, two hours of twilight and weather changes every 75 seconds. Water, berries, apples and wood renew one unit every 10, 60, 120 and 600 ticks respectively. Rock does not renew.
+- simulation.py advances 128 fixed movement steps per tick. environment.py extends this clock with the calendar, seasonal rotation and weighted weather. environment_panel.py edits a draft. Water, berries, apples and wood renew one unit every 10, 60, 120 and 600 ticks respectively. Rock does not renew.
 - rendering.py, atmosphere.py, walker.py, interface.py and main.py draw the map, weather, test sprites, sidebar and controls. build_art.py rebuilds the original PNGs in assets. Rebuilding is optional.
-- database.py owns migrations, session locking, the pending event queue and transactions. recovery.py encodes and reconstructs versioned JSON snapshots. runtime.py uses monotonic deadlines independent of FPS. A worker handles heartbeats between frames and while paused. A lock serializes frame access and checkpointing. Late intervals are processed in order. recorded_at reports actual insert time, so a slow system can produce clustered inserts and a delay warning.
+- database.py owns migrations, session locking, the pending event queue and transactions. recovery.py encodes and reconstructs versioned JSON snapshots. runtime.py uses monotonic deadlines independent of FPS. A worker handles heartbeats between frames and while paused. A lock serializes frame access and checkpointing. After a stall all simulation steps are processed, with one record for the latest due interval. Missed intervals are reported. recorded_at is the actual insertion time.
 - headless.py uses the same Runtime and Store as the persistent window. The imported main.main() entry point without a runtime remains an in-memory harness for the original tests and capture scripts.
 
 ### Commit and recovery rules
@@ -315,7 +520,23 @@ The first writer creates the run, spawn event and snapshot atomically. A session
 
 The snapshot stores the map and renewal settings, quantities in map order, ordered countdowns, entity IDs and positions, inventories, inboxes, consumption, destination, facing, speed, remaining path and step fraction, cycle settings, tick, phase, accumulator, pause flag, weather, RNG state, event counter and accepted request IDs. The most recent 80 events are read back from SQL. UI toggles, held keys, hover and active selection are session-local.
 
-A failed connection, lost writer or failed commit stops the persistent runner with an explicit error. Verify PostgreSQL availability and settings, then restart with the same run ID. Only committed work is recoverable. Normally up to one heartbeat of changes may be lost after abrupt failure, longer during I/O stalls. Offline gaps have no fabricated logs. Event and log numbers continue from the committed state. There is no automatic reconnection, retention job, failover or remote backup. Long runs grow event/log tables and accepted-ID sets. Back up the database separately.
+Version 2 snapshots also carry the optional calendar, time anchor, season
+start day, next weather deadline, farm and structures. Live saves add a
+commit token and restart counter. No SQL schema change is required.
+The live runtime retries connection failures three times by default, with
+delays of 0.25, 0.5 and 1 second. Set `operations.retries` (0–10) and
+`backoff_seconds` (0.01–30) before launch. Each wait is capped at 30s.
+Connection and statement timeouts add to this delay. Reconnection reacquires
+the writer lock and compares the committed token and log ID. A confirmed
+commit is acknowledged once. An unchanged predecessor allows retry of the
+same pending batch. A different checkpoint or owner stops the writer.
+
+On interruption, check PostgreSQL, disk space, credentials and run ownership.
+After the previous process exits, reopen the same run in the same database.
+Reuse original request IDs when checking uncertain actions. The runtime
+reports unconfirmed writes. Uncommitted memory can be lost during a crash
+or exhausted retries. There is no durable local queue or automatic failover.
+Only committed records survive. Long runs grow the event and request-ID sets.
 
 ## Schema
 
@@ -380,6 +601,91 @@ with Store("example", test=True) as store, Runtime(store) as runtime:
     runtime.stop.wait(2)
 ```
 
+## Monitoring and 24-hour operation
+
+Use the same virtual environment in both shells. These examples assume the
+project .env is configured and the database is ready. Use a new run name
+for each soak. Omit `--seconds` to run until Ctrl+C. Stop the window before
+opening the same run headlessly. Use a separate name for production.
+
+PowerShell
+
+```powershell
+.\.venv\Scripts\python.exe main.py --run willow26
+.\.venv\Scripts\python.exe headless.py --run willow26
+.\.venv\Scripts\python.exe headless.py --test --run soak26 --seconds 86400 | Tee-Object soak26.txt
+.\.venv\Scripts\python.exe maintenance.py audit --test --run soak26
+```
+
+Windows CMD
+
+```bat
+call .venv\Scripts\activate.bat
+python main.py --run willow26
+python headless.py --run willow26
+python headless.py --test --run soak26cmd --seconds 86400 > soak26cmd.txt
+python maintenance.py audit --test --run soak26cmd
+set SMALLVILLE_DB_TESTS=1
+python -m unittest
+python soak.py
+```
+
+For the existing isolated local cluster set `$env:SMALLVILLE_LOCAL='1'` in
+PowerShell or `set SMALLVILLE_LOCAL=1` in CMD first. Always include `--test`
+when targeting the test database. No runner installs PostgreSQL.
+
+`monitor.py` prints JSON every `operations.status_seconds` (default 30) and
+on clean shutdown. CPU is process time divided by elapsed time, RAM is working
+set in MiB on Windows, TPS and FPS are interval averages. Headless FPS is
+null. Write time in ms includes retries. Heartbeat and checkpoint confirmation
+times are Unix seconds. Compare database bytes over time, allowing for other
+runs, table reuse and maintenance. Restart count is checkpointed. Reconnect
+and error counts cover the current process. Check stderr for interruptions.
+Use audit to compare row counts with uptime and inspect wall-time gaps.
+Contiguous IDs alone do not prove one record per second. Delays, suspension,
+database contention and OS scheduling can change intervals.
+
+## Backup, restore and retention
+
+Use PostgreSQL client tools on PATH compatible with the server. The backup
+command uses the same database configuration as the runner. It creates a
+consistent custom archive under `backups/<database>/`, then validates its
+catalog. A partial file is not a verified backup. Restrict access to these
+files and store a separate protected copy outside the workspace. The dump
+contains world data, not server roles or the .env file.
+
+```powershell
+.\.venv\Scripts\python.exe maintenance.py backup --test
+.\.venv\Scripts\python.exe maintenance.py backup
+```
+
+For recovery, first verify the source archive and database name. Use a
+fresh, empty database on an isolated restore server. Set PGHOST, PGPORT
+and PGUSER for that server in a separate shell and use PostgreSQL's password
+prompt or password file. The native tools do not read the project .env.
+The following example restores a test archive only. Supply the real filename.
+
+```powershell
+pg_restore --list "backups\smallville_world_test\ARCHIVE.dump"
+createdb smallville_world_test
+pg_restore --exit-on-error --single-transaction --no-owner --no-privileges -d smallville_world_test "backups\smallville_world_test\ARCHIVE.dump"
+psql -d smallville_world_test -c "SELECT run_id,last_log_id,saved_at FROM world_state"
+```
+
+If creation fails, stop before restore. Verify event IDs, state and a test
+restart against the isolated server. For production use a production archive
+and the matching database name on a separate empty server. Quiesce writers
+before switching the application connection. Never restore over a live run.
+
+Heartbeat deletion is disabled when `operations.retention_days` is null.
+After backing up, explicitly set a positive whole number of days and stop
+all writers on the target database. Preview one run with
+`python maintenance.py retain --test --run soak26`. Only append `--apply`
+after reviewing the count. A transaction-scoped exclusive advisory lock
+rejects cleanup while Phase 2.6 writers hold shared locks. Legacy clients
+must also be stopped. Cleanup never removes events, snapshots or sequence
+counters. Return retention to null when done.
+
 ## Tests and performance
 
 ```powershell
@@ -393,8 +699,8 @@ $env:SMALLVILLE_DB_TESTS = '1'
 # Real seconds with a scheduled pause, using a fresh run
 $run = 'realtime-' + [guid]::NewGuid().ToString('N')
 .\.venv\Scripts\python.exe headless.py --test --run $run --seconds 120 --pause-at 30.5 --resume-at 50.5
-# Native 180-frame interval benchmark with scripted interactions
-.\.venv\Scripts\python.exe -c "from capture import capture; capture(7)"
+# Nine native scenarios plus a 360-interval rainy benchmark using the test DB
+.\.venv\Scripts\python.exe capture26.py
 ```
 
-The integration tests create unique runs and retain records in smallville_world_test. They exercise process exclusion, abrupt exit inside a transaction, rollback, disconnection, recovery, duplicate rejection, event overflow and paused logging. soak.py commits hourly simulation checkpoints without synthetic real-time logs. It covers 120 compressed world days. The time-limited real runner measures wall-clock heartbeats separately. OS scheduling can shift pause boundaries by fractions of a second. Neither benchmark demonstrates 24 hours of real uptime.
+The integration tests create unique runs and retain records in smallville_world_test. They exercise process exclusion, abrupt exit inside a transaction, rollback, disconnection, recovery, duplicate rejection, event overflow and paused logging. Use the shipped environment.json for regression, screenshot and accelerated tests. soak.py advances one 86,400-tick day with hourly checkpoints, a halfway restart and an independent control. It checks crop maturity, survival and event continuity without synthetic heartbeats. Only a completed wall-clock run can demonstrate 24 hours of real uptime.
