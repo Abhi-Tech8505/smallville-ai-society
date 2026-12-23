@@ -29,7 +29,7 @@ def save(world):
 
 class ConstructionTests(unittest.TestCase):
     def test_default_and_legacy(self):
-        w = World(ResourceManager(make_map()))
+        w = World.demo(ResourceManager(make_map()))
         self.assertFalse(w.structures)
         self.assertFalse(w.resources.footprints)
         self.assertFalse(w.resources.is_walkable((12,10)))
@@ -182,7 +182,7 @@ class ConstructionTests(unittest.TestCase):
         self.assertEqual(save(loaded),save(w))
 
     def test_window_placement_and_storage(self):
-        w = World(ResourceManager(make_map()))
+        w = World.demo(ResourceManager(make_map()))
         a = w.entities["E1"]
         a.inventory.update(Stone=3,Log=3)
         def key(k):

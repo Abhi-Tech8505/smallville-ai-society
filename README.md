@@ -1,14 +1,200 @@
 # Smallville World
 
-A local Python 3.12 world simulation with an optional Pygame window and PostgreSQL recovery. The 30 × 20 map uses 32 px tiles inside a 1280 × 688 logical window. Each of the three test characters supports manual input or local rule-based survival. No external services other than local PostgreSQL are needed.
+A local Python 3.12 world simulation with an optional Pygame window and PostgreSQL recovery. The 30 × 20 map uses 32 px tiles inside a 1280 × 688 logical window.
+
+## Phase 3 local Llama controller
+
+New normal sessions register Indrajeet alone (`agent_2` mapped to `L1`). Existing run IDs
+restore their saved population and control modes. Use a fresh run ID to try Llama.
+No migrations or automatic conversions of saved characters are necessary.
+
+![One local Llama character in the running window](phase3_llama.png)
+
+### Setup
+
+Complete the world setup below. Use Python 3.12 and a second virtual environment
+for the worker. From the repository root run these PowerShell commands.
+
+```powershell
+py -3.12 -m venv agents\indarjeet\.venv
+agents\indarjeet\.venv\Scripts\python.exe -m pip install -r agents\indarjeet\requirements.txt
+ollama pull llama3.2:1b
+ollama pull all-minilm
+ollama list
+```
+
+Start Ollama locally. Set `OLLAMA_HOST` for a nondefault endpoint. These commands
+use the configured Ollama model directory. A custom cache requires `OLLAMA_MODELS`
+in the server's environment before starting it.
+
+Create a **dedicated empty agent database** with pgvector available, e.g.
+`createdb -h localhost -p 5432 -U postgres phase3_llama`. Use a role that can create
+the vector extension or have an administrator install it first. Set these variables
+in the launching shell, separately from the world's `PG*` settings.
+
+```powershell
+$env:DB_HOST = "127.0.0.1"
+$env:DB_PORT = "5432"
+$env:DB_NAME = "phase3_llama"
+$env:DB_USER = "agent_role"
+$env:DB_PASSWORD = (Get-Credential -UserName $env:DB_USER -Message "Private database").GetNetworkCredential().Password
+.\.venv\Scripts\python.exe main.py --run llama-first
+# Resume the same run after closing the window
+.\.venv\Scripts\python.exe headless.py --run llama-first --seconds 60
+# Other populations, selected only on first creation
+.\.venv\Scripts\python.exe main.py --population empty --run empty-first
+.\.venv\Scripts\python.exe main.py --population demo --run demo-first
+```
+
+Each private database holds the agent's `state` and `memories` tables. Use distinct
+databases for independent experiments. Reusing one shares memories across runs.
+The worker restores reflection goals and plan. Only the world checkpoint restores
+physical state. World and agent writes commit independently, so a crash can
+leave private memories ahead of or behind a world checkpoint. Stopping the app
+discards unexecuted requests. Agent failures show Offline and retry after ten
+seconds. Survival runs until the world is paused. The model never falls back to
+Basic Auto. `--offline` disables world persistence only. Use `--offline --population
+empty` or `--offline --population demo` to avoid all database and model calls.
+
+### Contract and future providers
+
+`registry.new_world` creates a population. `World(resources)` creates no entities.
+`World.demo(resources)` supplies the old fixtures. Low-level `Store(test=True)`
+defaults to demo fixtures unless given an explicit population. The CLI always
+passes an explicit population. Select with 1-9 or cycle with N. V displays
+events, Tab displays terrain, and I cycles inventory. Manual commands and A
+apply only to unowned fixtures. Model explanations are unverified text.
+The result line and event log reflect actual execution.
+
+`contract.observe(world, registration)` returns JSON-compatible identity,
+observation and request IDs, time, tick, zero-based position, survival values,
+inventory, local terrain, nearby resources, visible entities, messages, movement,
+rest, previous outcome and a list of legal action dictionaries. Worker input is
+one JSON object per line containing `observe` and `model`. Reply with `command`
+and optional `memories` (retrieved IDs). Copy one legal dictionary unchanged and
+add its agent, observation and request IDs. For example, using illustrative IDs:
+
+```json
+{"command":{"agent_id":"agent_2","observation_id":"o","request_id":"r","action":"collect","target":[2,15],"item":"Berry","reason":"Gather food"},"memories":[]}
+```
+
+Move targets a walkable neighbor or an offered resource approach using A*. Collect and drink target resources
+at distance 0 or 1. Eat specifies an item. Rest starts or ends a stationary
+rest. Talk sends a message to a visible entity. Share transfers one inventory
+unit to an adjacent recipient. No action has a duration argument in this version.
+The worker receives a second packet with `feedback` and acknowledges with
+`{"saved":[1,2,3]}` or returns `{"error":"reason"}`. The worker receives navigation feedback on arrival or blockage.
+Only the locked runtime or local frame loop executes commands. Replies expire
+after 25 real seconds or 25 simulation ticks. High speed can therefore invalidate
+slow decisions. The default registration minimum is two real seconds.
+
+For Shivmurti's future provider, add its trusted folder to `controllers.PROVIDERS`,
+with an isolated `.venv` and `world_worker.py` implementing this protocol. Give
+it distinct private storage and credentials. Pass its own stable IDs, display
+name, provider key, model and interval to `registry.Registration`. Call
+`registry.bind(world, registration, free_position)` during creation or under
+`Runtime.frame()`. Update the population factory only if it should be present
+in new sessions. Set `registration.active = False` to suspend decisions and retain
+the body. Explicit `registry.unregister(world, id)` removes the body and its
+inventory. No Qwen adapter or identity ships with this version.
+
+Run `python -m unittest test_external` for world contract tests. From
+`agents/indarjeet`, run `.\.venv\Scripts\python.exe -m pytest -q` for isolated
+unit tests. To exercise real inference, point DB_NAME at a separate disposable
+agent database and run `python verify_llama.py` from the root. This deliberately
+tests an unreachable endpoint first and then reconnects. It prints actual and
+expected actions separately and checks coverage and state changes. Model choices
+can vary with context. It does not write to the Smallville database.
+
+## Phase 3.1 survival and observation
+
+![Agent monitor in the running application](phase31_llama.png)
+
+The simulation still owns positions, resources, inventory, vitals and time.
+The worker uses the existing Ollama model and private pgvector store. No
+training or weight updates occur.
+
+### How one decision works
+
+1. The world supplies current vitals, previous execution feedback, legal
+   actions, and sightings within six Manhattan steps. It retains up to 64
+   food and water locations with last observed stock and tick. A* can offer
+   an approach to the closest known reachable source in each category.
+   A route does not grant food or water. Collection, eating and drinking each
+   require their own validated decision.
+2. The worker computes an attention goal from normalized hunger, thirst and
+   exhaustion. At 60% it starts attending to a need. It normally continues
+   until the need falls below 45% (25% exhaustion). A competing need at
+   70% with a lead over ten points can interrupt. World critical thresholds
+   take priority, and a failure releases the preference for the previous goal.
+3. The worker retrieves up to three private memories for the goal, position and
+   prior outcome. It distinguishes immediately edible inventory from supplies,
+   drinking from storing water, and exploration from revisiting a recent tile.
+   The previous rejected command is omitted for one turn when alternatives
+   exist. Ollama chooses an exact option under a JSON schema. Goal selection
+   and option labeling are deterministic. The system does not override an
+   unhelpful model choice with a survival action.
+4. The runtime validates identity, request, observation age, occupancy and
+   resources again. A route counts as successful only when movement finishes.
+   Blocked or interrupted moves count as failures. The worker receives the
+   outcome and stores experience alongside discovery and depletion records.
+
+The sidebar shows the current attention goal, decision, result, command
+counts, agent's total private memory count and last chat latency.
+The counters measure actual execution. A valid action can still be a poor
+decision. Connection failures are shown separately. The live worker requests
+a 12-second cooldown during exploration, three seconds during active needs,
+and up to 30 seconds at the start of rest. These are real-time intervals
+subject to the registration minimum. There is no inference while moving.
+
+World checkpoints retain the registration, goal, counters, observed sites
+and completed requests. Private state retains the last six movement origins,
+a failed option, reflection plan and latest sightings. Identical world
+experiences refresh their timestamp. Retention applies only to the latest
+128 distinct `world` memories for this identity. Earlier memory categories
+and the permanent Smallville event log are separate.
+
+### Verification
+
+Run the suites as described below. To include the agent database retention
+test use a **fresh disposable database** named with prefix `p31_memory_`,
+set `DB_NAME` to it and set `P31_MEMORY_TEST=1` for the agent pytest process.
+The other agent tests do not require an inference service.
+
+Use a separate empty private database with prefix `p31_` and an initialized
+`smallville_world_test` for the accelerated benchmark. Configure the local
+model and database variables as above. Run from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe -u llama_soak.py
+```
+
+The benchmark creates a fresh world run ID and keeps the stock survival
+settings, starting inventory and health. It advances the world during model
+calls, then consumes the remaining simulation ticks until the next observation.
+At the default 1x clock, decisions are spaced 450 simulated seconds apart
+when all pressures are below 55%, otherwise 90 seconds apart. Intervals are
+shortened to hit the exact 15-minute, one-hour, six-hour and 24-hour boundaries.
+The run reopens PostgreSQL checkpoints and restarts the private worker between
+milestones. It prints model timing, command counts, vitals and memory growth.
+It reports incapacitation separately even when the world clock continues.
+These measurements do not establish real-time uptime or guarantee survival.
+
+[Final accelerated trace](phase31_benchmark.txt) contains 537 executed decisions
+and the recovery checks. Each decision line starts with the end tick of the
+observation interval, position, goal, choice and outcome, followed by hunger,
+thirst, energy and health. Positions in parentheses are zero-based. The
+display's column and row labels start at one. The final run took 519.49 wall
+seconds including recovery. A separate tuning trial shared the Ollama service
+during part of the benchmark.
 
 ## Basic Auto
 
 ![All three characters seeking food](basic_auto.png)
 
-New characters and older saves start in **Manual**. Select a character with
+New demo fixtures start in **Manual**. Select a character with
 **1**, **2** or **3** and press **A** to switch that character between Manual
-and Basic Auto. Press **1 A 2 A 3 A** on a new world to enable all three.
+and Basic Auto. Press **1 A 2 A 3 A** on a new demo world to enable all three.
 **V** switches between the roster and live events. The highlighted row shows
 the selected character. The sidebar shows each mode and goal, the selected
 destination and the latest action. Coordinates in the UI start at 1.
@@ -17,14 +203,13 @@ Manual character commands are disabled while Basic Auto owns the character.
 Switching modes cancels the remaining route after any step already in flight.
 Use R to wake a resting character after taking manual control. Global controls,
 including pause, F10 and F11, remain available. Pause freezes decisions,
-movement, cooldowns and survival. External Agent is an inactive reservation
-with no model, messaging service or external controls.
+movement, cooldowns and survival. Only registered external owners can submit model commands.
 
 After database setup, use either shell from the project root with the virtual
 environment active. Omit the mode flags to resume the saved modes unchanged.
 
 ```powershell
-python main.py --run basic-demo
+python main.py --population demo --run basic-demo
 python headless.py --test --run basic-test --auto E1 E2 E3 --seconds 600
 python headless.py --test --run basic-test --manual E2
 python soak.py --auto
@@ -48,7 +233,7 @@ from interactions import World
 from resources import ResourceManager
 from terrain import make_map
 
-world = World(ResourceManager(make_map()), cycle=Calendar(config()),
+world = World.demo(ResourceManager(make_map()), cycle=Calendar(config()),
               auto_rules=AutoRules(thirst=55, radius=3))
 world.set_mode("E1", BASIC_AUTO)
 world.update(180)
@@ -176,7 +361,7 @@ rule. Weather leaves collision, shelter, campfire and survival rules intact.
 Unattended characters can still become incapacitated.
 
 For a new Phase 2.6 world in Python use the following code. The low-level
-`World(resources)` and `Store(name)` defaults retain their legacy behavior
+`World(resources)` and `Store(name)` retain their legacy cycle duration
 for existing callers. Use `Store(name, configured=True)` for the CLI policy.
 
 ```python
@@ -185,7 +370,7 @@ from interactions import World
 from resources import ResourceManager
 from terrain import make_map
 
-world = World(ResourceManager(make_map()), cycle=Calendar(config()))
+world = World.demo(ResourceManager(make_map()), cycle=Calendar(config()))
 draft = edit_settings(world.clock)
 draft["weather"].update(mode="manual", manual_condition="Rainy")
 draft["time"]["simulation_speed"] = 10
@@ -244,7 +429,7 @@ The databases there are already migrated. To stop just this cluster after closin
 # Choose a different name for an independent world
 .\.venv\Scripts\python.exe main.py --run second
 # Explicit temporary graphics session without database writes
-.\.venv\Scripts\python.exe main.py --offline
+.\.venv\Scripts\python.exe main.py --offline --population demo
 ```
 
 The desktop and headless commands use smallville_world by default. Add --test for smallville_world_test. Stop the console runner with Ctrl+C. A saved pause survives restart. Use the Run button or start headless.py with --resume-at 0. The headless runner imports no Pygame modules. There is no simulated catch-up for time when the process was stopped.
@@ -256,7 +441,7 @@ The desktop and headless commands use smallville_world by default. Add --test fo
 | A | Switch the selected character between Manual and Basic Auto |
 | V | Switch between character controls and world events |
 | F10 | Open or close Environment Settings |
-| 1, 2, 3 | Select E1, E2, E3 |
+| 1-9, N | Select a character or cycle through all |
 | Arrow keys | Move selected entity |
 | Right-click | Route via four-way A* to a tile or reachable neighbor of a blocked resource |
 | Hover | Inspect the highlighted logical tile and see whether the selected entity can interact |
@@ -343,7 +528,7 @@ an explicit amount requests that exact quantity at the original per-unit cost.
 
 ## Farming and food
 
-Start with E1. Open **F** and hover the berry bush immediately west of E1.
+Start a demo with E1. Open **F** and hover the berry bush immediately west of E1.
 Press **S** for one Berry Seed at the cost of one bush stock. Hover empty
 meadow north of E1 and press **S** for one Grain Seed. Each wild meadow tile
 can supply grain seed only once across all characters and restarts. No seeds
@@ -378,7 +563,7 @@ from interactions import World
 from resources import ResourceManager
 from terrain import make_map
 
-world = World(ResourceManager(make_map()))
+world = World.demo(ResourceManager(make_map()))
 site = (3, 14)
 world.interact("seed-1", "E1", "forage", site)
 if world.farm_reason("E1", "plant", site, "Grain") is None:
@@ -486,7 +671,7 @@ from resources import ResourceManager
 from survival import SurvivalRules
 from terrain import make_map
 
-world = World(ResourceManager(make_map()), rules=SurvivalRules(grace_seconds=90))
+world = World.demo(ResourceManager(make_map()), rules=SurvivalRules(grace_seconds=90))
 world.interact("pick", "E1", "collect", nearby=True)
 world.interact("snack", "E1", "eat", item="Berry")
 world.interact("rest", "E1", "rest")
@@ -568,7 +753,7 @@ from interactions import World
 from resources import ResourceManager
 from terrain import make_map
 
-world = World(ResourceManager(make_map()))
+world = World.demo(ResourceManager(make_map()))
 view = world.observe("E1", radius=3)
 print(view["position"], view["resources"], view["entities"], view["walkable"])
 pickup = world.interact("demo-1", "E1", "collect", (2, 15), amount=1)

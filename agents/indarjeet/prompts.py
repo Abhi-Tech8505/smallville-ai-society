@@ -40,3 +40,32 @@ def build_prompt(
         f"Goals:\n{goal_text}\n"
         f"Current plan: {plan or 'No plan set.'}\n"
     )
+
+
+def mock_choices(world, state, prompt):
+    """Enumerate feasible choices without deciding which action to take."""
+    x, y = state.position
+    tile = f"tile: {x},{y}"
+    choices = {}
+    if state.position in world.food_tiles:
+        choices["gather food to eat"] = dict(action="gather", target=tile)
+    if "food" in state.inventory:
+        choices["eat food to reduce hunger"] = dict(action="eat", target="food")
+    if state.position in world.water_tiles:
+        choices["drink water to reduce thirst"] = dict(action="drink", target=tile)
+    for t in world.visible_tiles(state.position, 1):
+        a, b = t["position"]
+        if (a, b) != (x, y) and "obstacle" not in t["features"]:
+            choices[f"move to {a},{b}"] = dict(action="move", target=f"tile: {a},{b}")
+    choices["rest to recover energy"] = dict(action="rest", target="current position")
+    for action in ("talk", "share"):
+        choices[action] = dict(action=action, target="nearby")
+    return prompt + "\n", choices, condition(vars(state)), (
+        "Holding food." if state.inventory else "Holding no food.")
+
+
+def condition(needs):
+    levels = {"hunger": needs["hunger"], "thirst": needs["thirst"],
+              "exhaustion": 100-needs["energy"]}
+    return " ".join(f"{key.title()} {value:.0f}% URGENT."
+                    for key,value in levels.items() if value >= 75) or "Stable."

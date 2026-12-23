@@ -37,7 +37,7 @@ class Panel:
         self.text("Smallville",53,8,21)
         self.text("Willow Creek",198,11,16,MUTED)
         self.text(f"SEED {SEED}",296,16,12,MINT)
-        self.text("1-3   Select    Arrows   Move    Right click   Route    F10   Settings",363,15,14)
+        self.text("1-9   Select    N   Next    Tab   Terrain    F10   Settings",363,15,14)
         self.run_button = pg.Rect(1080,8,82,32)
         self.pause_button = pg.Rect(1172,8,94,32)
         self.text("Terrain",984,53,19)
@@ -190,7 +190,7 @@ class Panel:
         screen.fill("#191c23",(WIDTH,306,320,102))
         self.text("A   Auto / Manual",984,308,12,GOLD,target=screen)
         self.text("V   Events",1256,308,12,MUTED,True,screen)
-        for i,e in enumerate(self.world.entities.values()):
+        for i,e in enumerate(list(self.world.entities.values())[:3]):
             y = 325+20*i
             color = GOLD if e.id == self.active else WHITE
             if e.id == self.active:
@@ -205,20 +205,14 @@ class Panel:
             self.text(goal,1256,y,14,color,True,screen)
         self.text("Last   "+entity.control.last[:34],984,387,14,MUTED,target=screen)
 
-    def draw(self,screen,grid,selected,lines,movement,overlay):
-        for area in [(0,0,WINDOW[0],HEADER),(WIDTH,HEADER,WINDOW[0]-WIDTH,WINDOW[1]-HEADER)]:
-            screen.blit(self.static,area[:2],area)
-        self.draw_clock(screen)
-        self.text("G   Grid " + ("on" if lines else "off"),984,650,14,MUTED,target=screen)
-        self.text("P   Path " + ("on" if overlay else "off"),1256,650,14,MUTED,True,screen)
-        entity = self.world.entities[self.active]
+    def character(self,screen,entity,movement):
         if not self.show_terrain:
             self.survival(screen,entity)
         status = "Resting" if entity.resting else movement.status
         color = "#ffba86" if status in ("Blocked","Unreachable","Incapacitated") else MINT
         effects = self.world.effects(self.active)
         tags = [title for key,title in (("warm","Warm"),("sheltered","Sheltered")) if effects[key]]
-        label = f"{self.active}   /   {MODES[entity.control.mode]}"
+        label = entity.owner.name[:18] if entity.owner else f"{self.active}   /   {MODES[entity.control.mode]}"
         self.text(label,984,167,16,GOLD,target=screen)
         if tags:
             self.text(" + ".join(tags),1200,235,12,MINT,True,screen)
@@ -232,8 +226,45 @@ class Panel:
         if entity.control.mode != MANUAL:
             screen.fill("#191c23",(WIDTH,565,320,85))
             self.text("A   Return to manual",984,572,16,GOLD,target=screen)
-            self.text("1-3   Select character",984,596,14,target=screen)
+            self.text("1-9   Select     N   Next",984,596,14,target=screen)
             self.text("V   Events / controls     Tab   Terrain",984,620,14,MUTED,target=screen)
+        if entity.owner:
+            a = entity.owner
+            screen.fill("#191c23",(WIDTH,565,320,85))
+            self.text(a.model[:22],984,568,16,GOLD,target=screen)
+            self.text(a.status,1256,569,14,MINT if not a.error else "#ff877a",True,screen)
+            messages = list(entity.inbox)[-2:]
+            rows = [f"{sender}: {msg}" for sender,msg in messages]
+            if a.error:
+                rows = [a.error[:38],a.error[38:76]]
+            elif not rows:
+                rows = ["No recent messages"]
+            if a.error:
+                for i,row in enumerate(rows):
+                    self.text(row[:38],984,589+i*18,14,MUTED,target=screen)
+            else:
+                self.text(f"Memory {a.memory_count}",984,590,12,WATER,target=screen)
+                self.text(f"OK {a.successes}",1096,590,12,MINT,target=screen)
+                self.text(f"Failed {a.failures}",1256,590,12,"#ffba86",True,screen)
+                self.text(rows[-1][:38],984,608,14,MUTED,target=screen)
+            self.text("V   Events     I   Inventory",984,630,12,WATER,target=screen)
+            self.text(f"{a.inference_ms:.0f} ms",1256,630,12,MUTED,True,screen)
+
+    def draw(self,screen,grid,selected,lines,movement,overlay):
+        for area in [(0,0,WINDOW[0],HEADER),(WIDTH,HEADER,WINDOW[0]-WIDTH,WINDOW[1]-HEADER)]:
+            screen.blit(self.static,area[:2],area)
+        self.draw_clock(screen)
+        self.text("G   Grid " + ("on" if lines else "off"),984,650,14,MUTED,target=screen)
+        self.text("P   Path " + ("on" if overlay else "off"),1256,650,14,MUTED,True,screen)
+        entity = self.world.entities.get(self.active)
+        if entity:
+            self.character(screen,entity,movement)
+        else:
+            screen.fill("#191c23",(WIDTH,166,320,144))
+            screen.fill("#191c23",(WIDTH,565,320,85))
+            self.text("No agents registered",984,184,19,GOLD,target=screen)
+            self.text("World running without characters",984,217,14,MUTED,target=screen)
+            self.text("Hover over the map to inspect terrain",984,587,14,MUTED,target=screen)
         sources = self.world.accessible_resources(self.active)
         self.accessible(screen,sources)
         self.text(f"{len(sources)} in reach",1256,408,14,MINT,True,screen)
@@ -243,17 +274,42 @@ class Panel:
             self.text(event.actor,1030,y,14,MINT,target=screen)
             color = "#ffba86" if event.action in ("rejected","survival") else WHITE
             self.text(event.text[:23],1076,y,14,color,target=screen)
-        if self.show_controls:
+        if entity and entity.owner:
+            screen.fill("#191c23",(WIDTH,306,320,22))
+            a = entity.owner
+            roster = list(self.world.agents.values())
+            i = roster.index(a)
+            self.text(f"AGENTS   {i+1}/{len(roster)}   " + "   ".join(
+                r.name[:10] for r in roster[i:i+3]),984,311,12,GOLD,target=screen)
+            if self.show_controls:
+                screen.fill("#191c23",(WIDTH,328,320,78))
+                for n,(title,value) in enumerate([("Goal",entity.control.goal),
+                        ("Decision",a.decision or "Waiting"),("Result",entity.control.last)]):
+                    self.text(title,984,331+n*24,14,MUTED,target=screen)
+                    color = WHITE
+                    if title=="Result" and a.feedback:
+                        ok = a.feedback["success"]
+                        color = MINT if ok else "#ffba86"
+                        if not a.feedback.get("target"):
+                            value = ("OK  " if ok else "Failed  ") + value
+                    while self.fonts[14].size(value)[0]>206:
+                        value = value[:-1]
+                    self.text(value,1052,331+n*24,14,color,target=screen)
+        elif self.show_controls and entity:
             self.controls(screen,entity)
         if self.notice and monotonic() < self.notice[0]:
             _,message,ok = self.notice
             self.text(message,998,539,14,MINT if ok else "#ffba86",target=screen)
         if selected is None and sources:
             selected = sources[0].position
-        manual = entity.control.mode == MANUAL
+        manual = entity and entity.control.mode == MANUAL
         hint = "Move next to a resource to use it"
-        if entity.incapacitated:
+        if not entity:
+            hint = "Select a tile"
+        elif entity.incapacitated:
             hint = "Incapacitated. Select another entity."
+        elif entity.owner:
+            hint = "Inspect a tile"
         elif not manual:
             target = entity.control.target
             hint = f"Target   Col {target[0]+1}   Row {target[1]+1}" if target else entity.control.goal
@@ -284,7 +340,7 @@ class Panel:
                 self.text(contents+("     O   Cycle" if manual else ""),998,467,14,GOLD,target=screen)
                 if manual:
                     self.text("J   Deposit selected     L   Withdraw",998,491,14,target=screen)
-                nearby = manhattan(entity.position,selected)==1
+                nearby = entity and manhattan(entity.position,selected)==1
                 self.text("Adjacent" if nearby else "Out of reach",998,514,14,MINT if nearby else MUTED,target=screen)
             else:
                 info = {FIRE:"Warmth within two tiles",SHELTER:"Double recovery while resting inside"}
@@ -306,7 +362,7 @@ class Panel:
             stock = f"{resource.quantity} / {resource.max_quantity}"
             self.text(stock,1242,484,19,"#ffba86" if resource.depleted else MINT,True,screen)
             reason = self.world.resource_reason(self.active,"collect",selected)
-            distance = manhattan(entity.position,selected)
+            distance = manhattan(entity.position,selected) if entity else 0
             if reason == "Out of reach":
                 reason = f"{distance} steps away (need 0 or 1)"
             elif reason == "Insufficient stock":
@@ -317,7 +373,7 @@ class Panel:
             if not manual:
                 ready = "In reach"
             outline = "#ffba86" if reason else WATER if resource.resource_type == "Water" else MINT
-            self.text(f"{self.active}   {reason or ready}",998,512,14,outline,target=screen)
+            self.text(f"{self.active}   {reason or ready}" if entity else "No character selected",998,512,14,outline,target=screen)
         else:
             self.text(hint,998,496,14,MUTED,target=screen)
         rect = pg.Rect(x*TILE,HEADER+y*TILE,TILE,TILE)

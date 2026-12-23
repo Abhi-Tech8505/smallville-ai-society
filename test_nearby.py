@@ -84,7 +84,7 @@ class NearbyTests(unittest.TestCase):
 
         with patch.object(pg.event,"get",side_effect=frames), patch.object(
                 main.Panel,"floating_notice",capture):
-            main.main()
+            main.main(population="demo")
         w = notices[-1][0]
         self.assertEqual([n[2][2] for n in notices],[True,False,True,True])
         self.assertIn("No adjacent water",notices[1][2][1])

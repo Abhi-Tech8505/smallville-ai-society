@@ -12,7 +12,7 @@ from recovery import snapshot, restore
 
 
 def make_world(**settings):
-    return World(ResourceManager(make_map()), rules=SurvivalRules(**settings))
+    return World.demo(ResourceManager(make_map()), rules=SurvivalRules(**settings))
 
 
 def data(world):
@@ -71,7 +71,7 @@ class SurvivalTests(unittest.TestCase):
             with self.subTest(speed=speed):
                 settings = config()
                 settings["time"].update(simulation_speed=speed,sync_with_real_clock=False)
-                w = World(ResourceManager(make_map()),cycle=Calendar(settings))
+                w = World.demo(ResourceManager(make_map()),cycle=Calendar(settings))
                 a = w.entities["E1"]
                 w.update(120/speed)
                 self.assertEqual(w.clock.tick,120)

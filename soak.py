@@ -44,7 +44,7 @@ def main(auto=False):
                 store.world.update(3600)
                 store.save()
     elapsed = perf_counter()-start
-    control = World(ResourceManager(make_map()),cycle=Calendar(config()))
+    control = World.demo(ResourceManager(make_map()),cycle=Calendar(config()))
     exercise(control,auto)
     control.update(86400)
     with Store(name, test=True) as store:

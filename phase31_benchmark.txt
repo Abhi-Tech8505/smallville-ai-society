@@ -1,0 +1,546 @@
+﻿llama31-00ce431bde384035b32c860e7d7c2bff
+450 (4, 15) Explore move Col 5 Row 16 Arrived 27.5 31.88 99.94 100
+900 (5, 15) Explore move Col 6 Row 16 Arrived 35.0 38.75 99.88 100
+CHECK 900 {'hunger': 34.99999999999915, 'thirst': 38.74999999999978, 'energy': 99.875, 'health': 100, 'hungry_seconds': 0, 'thirsty_seconds': 0, 'resting': False} {'move': 2} 2 0 memory 27 inference_ms 1283 wall 6.34 death None {'Arrived': 2}
+Recovered 900
+1350 (5, 14) Explore move Col 6 Row 15 Arrived 42.5 45.62 99.81 100
+1800 (5, 15) Explore move Col 6 Row 16 Arrived 50.0 52.5 99.75 100
+2250 (4, 15) Explore move Col 5 Row 16 Arrived 57.5 59.37 99.69 100
+2340 (4, 16) Explore move Col 5 Row 17 Arrived 59.0 60.75 99.62 100
+2430 (4, 16) Reach water drink Water Drank 1 water 60.5 42.12 99.62 100
+2520 (4, 13) Find food move Apple Arrived 62.0 43.5 99.44 100
+2610 (4, 13) Find food collect Apple Collected 1 Apple 63.5 44.87 98.44 100
+2700 (4, 13) Find food eat Apple Ate 1 Apple 45.0 46.25 98.44 100
+3150 (4, 13) Find food collect Apple Collected 1 Apple 52.5 53.12 97.44 100
+3600 (4, 13) Find food eat Apple Ate 1 Apple 40.0 60.0 97.44 100
+CHECK 3600 {'hunger': 39.99999999999659, 'thirst': 59.99999999999424, 'energy': 97.4375, 'health': 100, 'hungry_seconds': 0, 'thirsty_seconds': 0, 'resting': False} {'move': 7, 'drink': 1, 'collect': 2, 'eat': 2} 12 0 memory 38 inference_ms 6596 wall 18.12 death None {'Arrived': 7, 'Drank 1 water': 1, 'Collected 1 Apple': 2, 'Ate 1 Apple': 2}
+Recovered 3600
+3690 (5, 14) Reach water move Water Arrived 41.5 61.37 97.31 100
+3780 (5, 14) Reach water drink Water Drank 1 water 43.0 42.75 97.31 100
+4230 (5, 15) Explore move Col 6 Row 16 Arrived 50.5 49.62 97.25 100
+4680 (4, 15) Explore move Col 5 Row 16 Arrived 58.0 56.5 97.19 100
+4770 (3, 15) Explore move Col 4 Row 16 Arrived 59.5 57.87 97.12 100
+4860 (3, 16) Explore move Col 4 Row 17 Arrived 61.0 59.25 97.06 100
+4950 (2, 15) Find food move Berry Arrived 62.5 60.62 96.94 100
+5040 (2, 15) Find food collect Berry Collected 1 Berry 64.0 62.0 95.94 100
+5130 (2, 15) Find food eat Berry Ate 1 Berry 57.5 63.37 95.94 100
+5220 (2, 15) Find food collect Berry Collected 1 Berry 59.0 64.75 94.94 100
+5310 (2, 15) Find food eat Berry Ate 1 Berry 52.5 66.12 94.94 100
+5400 (2, 15) Find food collect Berry Collected 1 Berry 54.0 67.5 93.94 100
+5490 (2, 15) Find food eat Berry Ate 1 Berry 47.5 68.87 93.94 100
+5580 (2, 15) Find food collect Berry Collected 1 Berry 49.0 70.25 92.94 100
+5670 (2, 16) Reach water move Water Arrived 50.5 71.62 92.88 100
+5760 (2, 16) Reach water drink Water Drank 1 water 52.0 53.0 92.88 100
+6210 (2, 16) Reach water drink Water Drank 1 water 59.5 39.87 92.88 100
+6300 (1, 16) Explore move Col 2 Row 17 Arrived 61.0 41.25 92.81 100
+6390 (1, 16) Find food eat Berry Ate 1 Berry 54.5 42.62 92.81 100
+6840 (2, 15) Find food move Berry Arrived 62.0 49.5 92.69 100
+6930 (2, 15) Find food collect Berry Collected 1 Berry 63.5 50.87 91.69 100
+7020 (2, 15) Find food eat Berry Ate 1 Berry 57.0 52.25 91.69 100
+7110 (2, 15) Find food collect Berry Collected 1 Berry 58.5 53.62 90.69 100
+7200 (2, 15) Find food eat Berry Ate 1 Berry 52.0 55.0 90.69 100
+7650 (2, 15) Find food collect Berry Collected 1 Berry 59.5 61.87 89.69 100
+7740 (2, 15) Find food eat Berry Ate 1 Berry 53.0 63.25 89.69 100
+7830 (2, 15) Find food collect Berry Collected 1 Berry 54.5 64.62 88.69 100
+7920 (2, 15) Find food eat Berry Ate 1 Berry 48.0 66.0 88.69 100
+8010 (2, 15) Find food collect Berry Collected 1 Berry 49.5 67.37 87.69 100
+8100 (2, 15) Find food eat Berry Ate 1 Berry 43.0 68.75 87.69 100
+8190 (2, 16) Reach water move Water Arrived 44.5 70.12 87.62 100
+8280 (2, 16) Reach water drink Water Drank 1 water 46.0 51.5 87.62 100
+8730 (2, 16) Reach water drink Water Drank 1 water 53.5 38.37 87.62 100
+9180 (3, 16) Explore move Col 4 Row 17 Arrived 61.0 45.25 87.56 100
+9270 (2, 15) Find food move Berry Arrived 62.5 46.62 87.44 100
+9360 (2, 15) Find food collect Berry Collected 1 Berry 64.0 48.0 86.44 100
+9450 (2, 15) Find food eat Berry Ate 1 Berry 57.5 49.37 86.44 100
+9540 (2, 15) Find food collect Berry Collected 1 Berry 59.0 50.75 85.44 100
+9630 (2, 15) Find food eat Berry Ate 1 Berry 52.5 52.12 85.44 100
+10080 (2, 15) Find food collect Berry Collected 1 Berry 60.0 59.0 84.44 100
+10170 (2, 15) Find food eat Berry Ate 1 Berry 53.5 60.37 84.44 100
+10260 (2, 15) Find food collect Berry Collected 1 Berry 55.0 61.75 83.44 100
+10350 (2, 15) Find food eat Berry Ate 1 Berry 48.5 63.12 83.44 100
+10440 (2, 15) Find food collect Berry Collected 1 Berry 50.0 64.5 82.44 100
+10530 (2, 15) Find food eat Berry Ate 1 Berry 43.5 65.87 82.44 100
+10620 (2, 16) Reach water move Water Arrived 45.0 67.25 82.38 100
+10710 (2, 16) Reach water drink Water Drank 1 water 46.5 48.62 82.38 100
+11160 (2, 16) Reach water drink Water Drank 1 water 54.0 35.5 82.38 100
+11610 (3, 16) Explore move Col 4 Row 17 Arrived 61.5 42.37 82.31 100
+11700 (2, 15) Find food move Berry Arrived 63.0 43.75 82.19 100
+11790 (2, 15) Find food collect Berry Collected 1 Berry 64.5 45.12 81.19 100
+11880 (2, 15) Find food eat Berry Ate 1 Berry 58.0 46.5 81.19 100
+11970 (2, 15) Find food collect Berry Collected 1 Berry 59.5 47.87 80.19 100
+12060 (2, 15) Find food eat Berry Ate 1 Berry 53.0 49.25 80.19 100
+12510 (2, 15) Find food collect Berry Collected 1 Berry 60.5 56.12 79.19 100
+12600 (2, 15) Find food eat Berry Ate 1 Berry 54.0 57.5 79.19 100
+12690 (2, 15) Find food collect Berry Collected 1 Berry 55.5 58.87 78.19 100
+12780 (2, 15) Find food eat Berry Ate 1 Berry 49.0 60.25 78.19 100
+12870 (2, 15) Find food collect Berry Collected 1 Berry 50.5 61.62 77.19 100
+12960 (2, 15) Find food eat Berry Ate 1 Berry 44.0 63.0 77.19 100
+13050 (2, 16) Reach water move Water Arrived 45.5 64.37 77.12 100
+13140 (2, 16) Reach water drink Water Drank 1 water 47.0 45.75 77.12 100
+13590 (2, 16) Reach water drink Water Drank 1 water 54.5 32.62 77.12 100
+14040 (1, 16) Explore move Col 2 Row 17 Arrived 62.0 39.5 77.06 100
+14130 (2, 15) Find food move Berry Arrived 63.5 40.87 76.94 100
+14220 (2, 15) Find food collect Berry Collected 1 Berry 65.0 42.25 75.94 100
+14310 (2, 15) Find food eat Berry Ate 1 Berry 58.5 43.62 75.94 100
+14400 (2, 15) Find food collect Berry Collected 1 Berry 60.0 45.0 74.94 100
+14490 (2, 15) Find food eat Berry Ate 1 Berry 53.5 46.37 74.94 100
+14940 (2, 15) Find food collect Berry Collected 1 Berry 61.0 53.25 73.94 100
+15030 (2, 15) Find food eat Berry Ate 1 Berry 54.5 54.62 73.94 100
+15480 (2, 15) Find food collect Berry Collected 1 Berry 62.0 61.5 72.94 100
+15570 (2, 15) Find food eat Berry Ate 1 Berry 55.5 62.87 72.94 100
+15660 (2, 15) Find food collect Berry Collected 1 Berry 57.0 64.25 71.94 100
+15750 (2, 15) Find food eat Berry Ate 1 Berry 50.5 65.62 71.94 100
+15840 (2, 15) Find food collect Berry Collected 1 Berry 52.0 67.0 70.94 100
+15930 (2, 15) Find food eat Berry Ate 1 Berry 45.5 68.37 70.94 100
+16020 (2, 15) Find food collect Berry Collected 1 Berry 47.0 69.75 69.94 100
+16110 (2, 15) Find food eat Berry Ate 1 Berry 40.5 71.12 69.94 100
+16200 (2, 16) Reach water move Water Arrived 42.0 72.5 69.88 100
+16290 (2, 16) Reach water drink Water Drank 1 water 43.5 53.87 69.88 100
+16740 (2, 16) Reach water drink Water Drank 1 water 51.0 40.75 69.88 100
+17190 (3, 16) Explore move Col 4 Row 17 Arrived 58.5 47.62 69.81 100
+17280 (4, 16) Explore move Col 5 Row 17 Arrived 60.0 49.0 69.75 100
+17370 (4, 13) Find food move Apple Arrived 61.5 50.37 69.56 100
+17460 (4, 13) Find food collect Apple Collected 1 Apple 63.0 51.75 68.56 100
+17550 (4, 13) Find food eat Apple Ate 1 Apple 44.5 53.12 68.56 100
+18000 (4, 14) Explore move Col 5 Row 15 Arrived 52.0 60.0 68.5 100
+18090 (5, 14) Reach water move Water Arrived 53.5 61.37 68.44 100
+18180 (5, 14) Reach water drink Water Drank 1 water 55.0 42.75 68.44 100
+18630 (5, 15) Explore move Col 6 Row 16 Arrived 62.5 49.62 68.38 100
+18720 (5, 14) Find food move Apple Arrived 64.0 51.0 68.31 100
+18810 (5, 14) Find food collect Apple Collected 1 Apple 65.5 52.37 67.31 100
+18900 (5, 14) Find food eat Apple Ate 1 Apple 47.0 53.75 67.31 100
+19350 (5, 14) Find food collect Apple Collected 1 Apple 54.5 60.62 66.31 100
+19440 (5, 14) Find food eat Apple Ate 1 Apple 36.0 62.0 66.31 100
+19530 (5, 14) Reach water drink Water Drank 1 water 37.5 43.37 66.31 100
+19980 (5, 15) Explore move Col 6 Row 16 Arrived 45.0 50.25 66.25 100
+20430 (4, 15) Explore move Col 5 Row 16 Arrived 52.5 57.12 66.19 100
+20520 (4, 16) Explore move Col 5 Row 17 Arrived 54.0 58.5 66.12 100
+20610 (4, 17) Explore move Col 5 Row 18 Arrived 55.5 59.87 66.06 100
+20700 (4, 16) Explore move Col 5 Row 17 Arrived 57.0 61.25 66.0 100
+20790 (4, 16) Reach water drink Water Drank 1 water 58.5 42.62 66.0 100
+20880 (3, 16) Explore move Col 4 Row 17 Arrived 60.0 44.0 65.94 100
+20970 (2, 15) Find food move Berry Arrived 61.5 45.37 65.81 100
+21060 (2, 15) Find food collect Berry Collected 1 Berry 63.0 46.75 64.81 100
+21150 (2, 15) Find food eat Berry Ate 1 Berry 56.5 48.12 64.81 100
+21240 (2, 15) Find food collect Berry Collected 1 Berry 58.0 49.5 63.81 100
+21330 (2, 15) Find food eat Berry Ate 1 Berry 51.5 50.87 63.81 100
+21600 (2, 15) Find food collect Berry Collected 1 Berry 56.0 55.0 62.81 100
+CHECK 21600 {'hunger': 55.999999999979536, 'thirst': 54.999999999971664, 'energy': 62.8125, 'health': 100, 'hungry_seconds': 0, 'thirsty_seconds': 0, 'resting': False} {'move': 40, 'drink': 15, 'collect': 34, 'eat': 33} 122 0 memory 61 inference_ms 59713 wall 115.99 death None {'Arrived': 40, 'Drank 1 water': 15, 'Collected 1 Apple': 5, 'Ate 1 Apple': 5, 'Collected 1 Berry': 29, 'Ate 1 Berry': 28}
+Recovered 21600
+21690 (2, 15) Find food eat Berry Ate 1 Berry 49.5 56.37 62.81 100
+21780 (2, 15) Find food collect Berry Collected 1 Berry 51.0 57.75 61.81 100
+21870 (2, 15) Find food eat Berry Ate 1 Berry 44.5 59.12 61.81 100
+21960 (3, 15) Explore move Col 4 Row 16 Arrived 46.0 60.5 61.75 100
+22050 (3, 16) Reach water move Water Arrived 47.5 61.87 61.69 100
+22140 (3, 16) Reach water drink Water Drank 1 water 49.0 43.25 61.69 100
+22590 (2, 16) Explore move Col 3 Row 17 Arrived 56.5 50.12 61.62 100
+22680 (1, 16) Explore move Col 2 Row 17 Arrived 58.0 51.5 61.56 100
+22770 (1, 17) Explore move Col 2 Row 18 Arrived 59.5 52.87 61.5 100
+22860 (0, 17) Explore move Col 1 Row 18 Arrived 61.0 54.25 61.44 100
+22950 (2, 15) Find food move Berry Arrived 62.5 55.62 61.19 100
+23040 (2, 15) Find food collect Berry Collected 1 Berry 64.0 57.0 60.19 100
+23130 (2, 15) Find food eat Berry Ate 1 Berry 57.5 58.37 60.19 100
+23220 (2, 15) Find food collect Berry Collected 1 Berry 59.0 59.75 59.19 100
+23310 (2, 15) Find food eat Berry Ate 1 Berry 52.5 61.12 59.19 100
+23400 (2, 15) Find food collect Berry Collected 1 Berry 54.0 62.5 58.19 100
+23490 (2, 15) Find food eat Berry Ate 1 Berry 47.5 63.87 58.19 100
+23580 (2, 15) Find food collect Berry Collected 1 Berry 49.0 65.25 57.19 100
+23670 (2, 15) Find food eat Berry Ate 1 Berry 42.5 66.62 57.19 100
+23760 (2, 16) Reach water move Water Arrived 44.0 68.0 57.12 100
+23850 (2, 16) Reach water drink Water Drank 1 water 45.5 49.37 57.12 100
+24300 (2, 16) Reach water drink Water Drank 1 water 53.0 36.25 57.12 100
+24750 (3, 16) Explore move Col 4 Row 17 Arrived 60.5 43.12 57.06 100
+24840 (2, 15) Find food move Berry Arrived 62.0 44.5 56.94 100
+24930 (2, 15) Find food collect Berry Collected 1 Berry 63.5 45.87 55.94 100
+25020 (2, 15) Find food eat Berry Ate 1 Berry 57.0 47.25 55.94 100
+25110 (2, 15) Find food collect Berry Collected 1 Berry 58.5 48.62 54.94 100
+25200 (2, 15) Find food eat Berry Ate 1 Berry 52.0 50.0 54.94 100
+25650 (2, 15) Find food collect Berry Collected 1 Berry 59.5 56.87 53.94 100
+25740 (2, 15) Find food eat Berry Ate 1 Berry 53.0 58.25 53.94 100
+25830 (2, 15) Find food collect Berry Collected 1 Berry 54.5 59.62 52.94 100
+25920 (2, 15) Find food eat Berry Ate 1 Berry 48.0 61.0 52.94 100
+26010 (2, 15) Find food collect Berry Collected 1 Berry 49.5 62.37 51.94 100
+26100 (2, 15) Find food eat Berry Ate 1 Berry 43.0 63.75 51.94 100
+26190 (2, 16) Reach water move Water Arrived 44.5 65.12 51.88 100
+26280 (2, 16) Reach water drink Water Drank 1 water 46.0 46.5 51.88 100
+26730 (2, 16) Reach water drink Water Drank 1 water 53.5 33.37 51.88 100
+27180 (1, 16) Explore move Col 2 Row 17 Arrived 61.0 40.25 51.81 100
+27270 (2, 15) Find food move Berry Arrived 62.5 41.62 51.69 100
+27360 (2, 15) Find food collect Berry Collected 1 Berry 64.0 43.0 50.69 100
+27450 (2, 15) Find food eat Berry Ate 1 Berry 57.5 44.37 50.69 100
+27540 (2, 15) Find food collect Berry Collected 1 Berry 59.0 45.75 49.69 100
+27630 (2, 15) Find food eat Berry Ate 1 Berry 52.5 47.12 49.69 100
+28080 (2, 15) Find food collect Berry Collected 1 Berry 60.0 54.0 48.69 100
+28170 (2, 15) Find food eat Berry Ate 1 Berry 53.5 55.37 48.69 100
+28260 (2, 15) Find food collect Berry Collected 1 Berry 55.0 56.75 47.69 100
+28350 (2, 15) Find food eat Berry Ate 1 Berry 48.5 58.12 47.69 100
+28440 (2, 15) Find food collect Berry Collected 1 Berry 50.0 59.5 46.69 100
+28530 (2, 15) Find food eat Berry Ate 1 Berry 43.5 60.87 46.69 100
+28620 (2, 16) Reach water move Water Arrived 45.0 62.25 46.62 100
+28710 (2, 16) Reach water drink Water Drank 1 water 46.5 43.62 46.62 100
+29160 (3, 16) Explore move Col 4 Row 17 Arrived 54.0 50.5 46.56 100
+29610 (4, 16) Explore move Col 5 Row 17 Arrived 61.5 57.37 46.5 100
+29700 (4, 13) Find food move Apple Arrived 63.0 58.75 46.31 100
+29790 (4, 13) Find food collect Apple Collected 1 Apple 64.5 60.12 45.31 100
+29880 (4, 13) Find food eat Apple Ate 1 Apple 46.0 61.5 45.31 100
+29970 (4, 13) Find food collect Apple Collected 1 Apple 47.5 62.87 44.31 100
+30060 (4, 13) Find food eat Apple Ate 1 Apple 29.0 64.25 44.31 100
+30150 (5, 14) Reach water move Water Arrived 30.5 65.62 44.19 100
+30240 (5, 14) Reach water drink Water Drank 1 water 32.0 47.0 44.19 100
+30330 (5, 14) Reach water drink Water Drank 1 water 33.5 28.37 44.19 100
+30420 (5, 15) Explore move Col 6 Row 16 Arrived 35.0 29.75 44.12 100
+30510 (4, 15) Explore move Col 5 Row 16 Arrived 36.5 31.12 44.06 100
+30600 (3, 15) Explore move Col 4 Row 16 Arrived 38.0 32.5 44.0 100
+30690 (2, 15) Explore move Col 3 Row 16 Arrived 39.5 33.87 43.94 100
+30780 (2, 16) Explore move Col 3 Row 17 Arrived 41.0 35.25 43.88 100
+30870 (3, 16) Explore move Col 4 Row 17 Arrived 42.5 36.62 43.81 100
+30960 (4, 16) Explore move Col 5 Row 17 Arrived 44.0 38.0 43.75 100
+31050 (4, 17) Explore move Col 5 Row 18 Arrived 45.5 39.37 43.69 100
+31140 (4, 16) Explore move Col 5 Row 17 Arrived 47.0 40.75 43.62 100
+31230 (4, 15) Explore move Col 5 Row 16 Arrived 48.5 42.12 43.56 100
+31320 (5, 15) Explore move Col 6 Row 16 Arrived 50.0 43.5 43.5 100
+31410 (5, 14) Explore move Col 6 Row 15 Arrived 51.5 44.87 43.44 100
+31500 (5, 15) Explore move Col 6 Row 16 Arrived 53.0 46.25 43.38 100
+31590 (4, 15) Explore move Col 5 Row 16 Arrived 54.5 47.62 43.31 100
+31680 (3, 15) Explore move Col 4 Row 16 Arrived 56.0 49.0 43.25 100
+31770 (3, 16) Explore move Col 4 Row 17 Arrived 57.5 50.37 43.19 100
+31860 (4, 16) Explore move Col 5 Row 17 Arrived 59.0 51.75 43.12 100
+31950 (4, 17) Explore move Col 5 Row 18 Arrived 60.5 53.12 43.06 100
+32040 (4, 13) Find food move Apple Arrived 62.0 54.5 42.81 100
+32130 (4, 13) Find food collect Apple Collected 1 Apple 63.5 55.87 41.81 100
+32220 (4, 13) Find food eat Apple Ate 1 Apple 45.0 57.25 41.81 100
+32310 (4, 13) Find food collect Apple Collected 1 Apple 46.5 58.62 40.81 100
+32400 (4, 13) Find food eat Apple Ate 1 Apple 28.0 60.0 40.81 100
+32490 (5, 14) Reach water move Water Arrived 29.5 61.37 40.69 100
+32580 (5, 14) Reach water drink Water Drank 1 water 31.0 42.75 40.69 100
+32670 (5, 15) Explore move Col 6 Row 16 Arrived 32.5 44.12 40.62 100
+32760 (4, 15) Explore move Col 5 Row 16 Arrived 34.0 45.5 40.56 100
+32850 (3, 15) Explore move Col 4 Row 16 Arrived 35.5 46.87 40.5 100
+32940 (3, 16) Explore move Col 4 Row 17 Arrived 37.0 48.25 40.44 100
+33030 (4, 16) Explore move Col 5 Row 17 Arrived 38.5 49.62 40.38 100
+33120 (4, 17) Explore move Col 5 Row 18 Arrived 40.0 51.0 40.31 100
+33210 (4, 16) Explore move Col 5 Row 17 Arrived 41.5 52.37 40.25 100
+33300 (4, 17) Explore move Col 5 Row 18 Arrived 43.0 53.75 40.19 100
+33390 (4, 16) Explore move Col 5 Row 17 Arrived 44.5 55.12 40.12 100
+33480 (4, 15) Explore move Col 5 Row 16 Arrived 46.0 56.5 40.06 100
+33570 (5, 15) Explore move Col 6 Row 16 Arrived 47.5 57.87 40.0 100
+33660 (5, 15) Recover energy rest start Rest started 49.0 59.25 85.0 100
+33750 (5, 15) Explore rest wake Rest ended 50.5 60.62 85.0 100
+33840 (5, 15) Reach water drink Water Drank 1 water 52.0 42.0 85.0 100
+34290 (5, 14) Explore move Col 6 Row 15 Arrived 59.5 48.87 84.94 100
+34380 (4, 14) Explore move Col 5 Row 15 Arrived 61.0 50.25 84.88 100
+34470 (4, 13) Find food move Apple Arrived 62.5 51.62 84.81 100
+34560 (4, 13) Find food collect Apple Collected 1 Apple 64.0 53.0 83.81 100
+34650 (4, 13) Find food eat Apple Ate 1 Apple 45.5 54.37 83.81 100
+35100 (4, 13) Find food collect Apple Collected 1 Apple 53.0 61.25 82.81 100
+35190 (4, 13) Find food eat Apple Ate 1 Apple 34.5 62.62 82.81 100
+35280 (5, 14) Reach water move Water Arrived 36.0 64.0 82.69 100
+35370 (5, 14) Reach water drink Water Drank 1 water 37.5 45.37 82.69 100
+35820 (5, 14) Reach water drink Water Drank 1 water 45.0 32.25 82.69 100
+36270 (5, 15) Explore move Col 6 Row 16 Arrived 52.5 39.12 82.62 100
+36720 (4, 15) Explore move Col 5 Row 16 Arrived 60.0 46.0 82.56 100
+36810 (4, 13) Find food move Apple Arrived 61.5 47.37 82.44 100
+36900 (4, 13) Find food collect Apple Collected 1 Apple 63.0 48.75 81.44 100
+36990 (4, 13) Find food eat Apple Ate 1 Apple 44.5 50.12 81.44 100
+37440 (3, 13) Explore move Col 4 Row 14 Arrived 52.0 57.0 81.38 100
+37530 (3, 14) Explore move Col 4 Row 15 Arrived 53.5 58.37 81.31 100
+37620 (3, 15) Explore move Col 4 Row 16 Arrived 55.0 59.75 81.25 100
+37710 (3, 16) Explore move Col 4 Row 17 Arrived 56.5 61.12 81.19 100
+37800 (3, 16) Reach water drink Water Drank 1 water 58.0 42.5 81.19 100
+37890 (4, 16) Explore move Col 5 Row 17 Arrived 59.5 43.87 81.12 100
+37980 (4, 17) Explore move Col 5 Row 18 Arrived 61.0 45.25 81.06 100
+38070 (4, 13) Find food move Apple Arrived 62.5 46.62 80.81 100
+38160 (4, 13) Find food collect Apple Collected 1 Apple 64.0 48.0 79.81 100
+38250 (4, 13) Find food eat Apple Ate 1 Apple 45.5 49.37 79.81 100
+38700 (4, 13) Find food collect Apple Collected 1 Apple 53.0 56.25 78.81 100
+38790 (4, 13) Find food eat Apple Ate 1 Apple 34.5 57.62 78.81 100
+38880 (4, 14) Explore move Col 5 Row 15 Arrived 36.0 59.0 78.75 100
+38970 (5, 14) Explore move Col 6 Row 15 Arrived 37.5 60.37 78.69 100
+39060 (5, 14) Reach water drink Water Drank 1 water 39.0 41.75 78.69 100
+39510 (5, 15) Explore move Col 6 Row 16 Arrived 46.5 48.62 78.62 100
+39960 (4, 15) Explore move Col 5 Row 16 Arrived 54.0 55.5 78.56 100
+40050 (3, 15) Explore move Col 4 Row 16 Arrived 55.5 56.87 78.5 100
+40140 (3, 16) Explore move Col 4 Row 17 Arrived 57.0 58.25 78.44 100
+40230 (4, 16) Explore move Col 5 Row 17 Arrived 58.5 59.62 78.38 100
+40320 (4, 17) Explore move Col 5 Row 18 Arrived 60.0 61.0 78.31 100
+40410 (4, 17) Reach water drink Water Drank 1 water 61.5 42.37 78.31 100
+40500 (4, 13) Find food move Apple Arrived 63.0 43.75 78.06 100
+40590 (4, 13) Find food collect Apple Collected 1 Apple 64.5 45.12 77.06 100
+40680 (4, 13) Find food eat Apple Ate 1 Apple 46.0 46.5 77.06 100
+41130 (4, 13) Find food collect Apple Collected 1 Apple 53.5 53.37 76.06 100
+41580 (4, 13) Find food eat Apple Ate 1 Apple 41.0 60.25 76.06 100
+41670 (5, 14) Reach water move Water Arrived 42.5 61.62 75.94 100
+41760 (5, 14) Reach water drink Water Drank 1 water 44.0 43.0 75.94 100
+42210 (5, 15) Explore move Col 6 Row 16 Arrived 51.5 49.87 75.88 100
+42660 (4, 15) Explore move Col 5 Row 16 Arrived 59.0 56.75 75.81 100
+42750 (3, 15) Explore move Col 4 Row 16 Arrived 60.5 58.12 75.75 100
+42840 (3, 15) Find food collect Berry Collected 1 Berry 62.0 59.5 74.75 100
+42930 (3, 15) Find food eat Berry Ate 1 Berry 55.5 60.87 74.75 100
+43020 (3, 15) Find food collect Berry Collected 1 Berry 57.0 62.25 73.75 100
+43110 (3, 15) Find food eat Berry Ate 1 Berry 50.5 63.62 73.75 100
+43200 (3, 15) Find food collect Berry Collected 1 Berry 52.0 65.0 72.75 100
+43290 (3, 15) Find food eat Berry Ate 1 Berry 45.5 66.37 72.75 100
+43380 (3, 15) Find food collect Berry Collected 1 Berry 47.0 67.75 71.75 100
+43470 (3, 15) Find food eat Berry Ate 1 Berry 40.5 69.12 71.75 100
+43560 (3, 16) Reach water move Water Arrived 42.0 70.5 71.69 100
+43650 (3, 16) Reach water drink Water Drank 1 water 43.5 51.87 71.69 100
+44100 (3, 16) Reach water drink Water Drank 1 water 51.0 38.75 71.69 100
+44550 (4, 16) Explore move Col 5 Row 17 Arrived 58.5 45.62 71.62 100
+44640 (4, 17) Explore move Col 5 Row 18 Arrived 60.0 47.0 71.56 100
+44730 (4, 13) Find food move Apple Arrived 61.5 48.37 71.31 100
+44820 (4, 13) Find food collect Apple Collected 1 Apple 63.0 49.75 70.31 100
+44910 (4, 13) Find food eat Apple Ate 1 Apple 44.5 51.12 70.31 100
+45360 (4, 14) Explore move Col 5 Row 15 Arrived 52.0 58.0 70.25 100
+45450 (5, 14) Explore move Col 6 Row 15 Arrived 53.5 59.37 70.19 100
+45540 (5, 15) Explore move Col 6 Row 16 Arrived 55.0 60.75 70.12 100
+45630 (5, 15) Reach water drink Water Drank 1 water 56.5 42.12 70.12 100
+45720 (4, 15) Explore move Col 5 Row 16 Arrived 58.0 43.5 70.06 100
+45810 (3, 15) Explore move Col 4 Row 16 Arrived 59.5 44.87 70.0 100
+45900 (3, 16) Explore move Col 4 Row 17 Arrived 61.0 46.25 69.94 100
+45990 (2, 15) Find food move Berry Arrived 62.5 47.62 69.81 100
+46080 (2, 15) Find food collect Berry Collected 1 Berry 64.0 49.0 68.81 100
+46170 (2, 15) Find food eat Berry Ate 1 Berry 57.5 50.37 68.81 100
+46260 (2, 15) Find food collect Berry Collected 1 Berry 59.0 51.75 67.81 100
+46350 (2, 15) Find food eat Berry Ate 1 Berry 52.5 53.12 67.81 100
+46800 (2, 15) Find food collect Berry Collected 1 Berry 60.0 60.0 66.81 100
+46890 (2, 15) Find food eat Berry Ate 1 Berry 53.5 61.37 66.81 100
+46980 (2, 15) Find food collect Berry Collected 1 Berry 55.0 62.75 65.81 100
+47070 (2, 15) Find food eat Berry Ate 1 Berry 48.5 64.12 65.81 100
+47160 (2, 15) Find food collect Berry Collected 1 Berry 50.0 65.5 64.81 100
+47250 (2, 15) Find food eat Berry Ate 1 Berry 43.5 66.87 64.81 100
+47340 (2, 16) Reach water move Water Arrived 45.0 68.25 64.75 100
+47430 (2, 16) Reach water drink Water Drank 1 water 46.5 49.62 64.75 100
+47880 (2, 16) Reach water drink Water Drank 1 water 54.0 36.5 64.75 100
+48330 (1, 16) Explore move Col 2 Row 17 Arrived 61.5 43.37 64.69 100
+48420 (2, 15) Find food move Berry Arrived 63.0 44.75 64.56 100
+48510 (2, 15) Find food collect Berry Collected 1 Berry 64.5 46.12 63.56 100
+48600 (2, 15) Find food eat Berry Ate 1 Berry 58.0 47.5 63.56 100
+48690 (2, 15) Find food collect Berry Collected 1 Berry 59.5 48.87 62.56 100
+48780 (2, 15) Find food eat Berry Ate 1 Berry 53.0 50.25 62.56 100
+49230 (2, 15) Find food collect Berry Collected 1 Berry 60.5 57.12 61.56 100
+49320 (2, 15) Find food eat Berry Ate 1 Berry 54.0 58.5 61.56 100
+49410 (2, 15) Find food collect Berry Collected 1 Berry 55.5 59.87 60.56 100
+49500 (2, 15) Find food eat Berry Ate 1 Berry 49.0 61.25 60.56 100
+49590 (2, 15) Find food collect Berry Collected 1 Berry 50.5 62.62 59.56 100
+49680 (2, 15) Find food eat Berry Ate 1 Berry 44.0 64.0 59.56 100
+49770 (2, 16) Reach water move Water Arrived 45.5 65.37 59.5 100
+49860 (2, 16) Reach water drink Water Drank 1 water 47.0 46.75 59.5 100
+50310 (2, 16) Reach water drink Water Drank 1 water 54.5 33.62 59.5 100
+50760 (3, 16) Explore move Col 4 Row 17 Arrived 62.0 40.5 59.44 100
+50850 (2, 15) Find food move Berry Arrived 63.5 41.87 59.31 100
+50940 (2, 15) Find food collect Berry Collected 1 Berry 65.0 43.25 58.31 100
+51030 (2, 15) Find food eat Berry Ate 1 Berry 58.5 44.62 58.31 100
+51120 (2, 15) Find food collect Berry Collected 1 Berry 60.0 46.0 57.31 100
+51210 (2, 15) Find food eat Berry Ate 1 Berry 53.5 47.37 57.31 100
+51660 (2, 15) Find food collect Berry Collected 1 Berry 61.0 54.25 56.31 100
+51750 (2, 15) Find food eat Berry Ate 1 Berry 54.5 55.62 56.31 100
+51840 (2, 15) Find food collect Berry Collected 1 Berry 56.0 57.0 55.31 100
+51930 (2, 15) Find food eat Berry Ate 1 Berry 49.5 58.37 55.31 100
+52020 (2, 15) Find food collect Berry Collected 1 Berry 51.0 59.75 54.31 100
+52110 (2, 15) Find food eat Berry Ate 1 Berry 44.5 61.12 54.31 100
+52200 (2, 16) Reach water move Water Arrived 46.0 62.5 54.25 100
+52290 (2, 16) Reach water drink Water Drank 1 water 47.5 43.87 54.25 100
+52740 (3, 16) Explore move Col 4 Row 17 Arrived 55.0 50.75 54.19 100
+53190 (4, 16) Explore move Col 5 Row 17 Arrived 62.5 57.62 54.12 100
+53280 (4, 13) Find food move Apple Arrived 64.0 59.0 53.94 100
+53370 (4, 13) Find food collect Apple Collected 1 Apple 65.5 60.37 52.94 100
+53460 (4, 13) Find food eat Apple Ate 1 Apple 47.0 61.75 52.94 100
+53550 (4, 13) Find food collect Apple Collected 1 Apple 48.5 63.12 51.94 100
+53640 (4, 13) Find food eat Apple Ate 1 Apple 30.0 64.5 51.94 100
+53730 (5, 14) Reach water move Water Arrived 31.5 65.87 51.81 100
+53820 (5, 14) Reach water drink Water Drank 1 water 33.0 47.25 51.81 100
+54270 (5, 14) Reach water drink Water Drank 1 water 40.5 34.12 51.81 100
+54720 (5, 15) Explore move Col 6 Row 16 Arrived 48.0 41.0 51.75 100
+55170 (4, 15) Explore move Col 5 Row 16 Arrived 55.5 47.87 51.69 100
+55260 (3, 15) Explore move Col 4 Row 16 Arrived 57.0 49.25 51.62 100
+55350 (2, 15) Explore move Col 3 Row 16 Arrived 58.5 50.62 51.56 100
+55440 (2, 16) Explore move Col 3 Row 17 Arrived 60.0 52.0 51.5 100
+55530 (2, 16) Find food collect Berry Collected 1 Berry 61.5 53.37 50.5 100
+55620 (2, 16) Find food eat Berry Ate 1 Berry 55.0 54.75 50.5 100
+56070 (2, 16) Find food collect Berry Collected 1 Berry 62.5 61.62 49.5 100
+56160 (2, 16) Find food eat Berry Ate 1 Berry 56.0 63.0 49.5 100
+56250 (2, 16) Find food collect Berry Collected 1 Berry 57.5 64.37 48.5 100
+56340 (2, 16) Find food eat Berry Ate 1 Berry 51.0 65.75 48.5 100
+56430 (2, 16) Find food collect Berry Collected 1 Berry 52.5 67.12 47.5 100
+56520 (2, 16) Find food eat Berry Ate 1 Berry 46.0 68.5 47.5 100
+56610 (2, 16) Find food collect Berry Collected 1 Berry 47.5 69.87 46.5 100
+56700 (2, 16) Find food eat Berry Ate 1 Berry 41.0 71.25 46.5 100
+56790 (2, 16) Reach water drink Water Drank 1 water 42.5 52.62 46.5 100
+57240 (2, 16) Reach water drink Water Drank 1 water 50.0 39.5 46.5 100
+57690 (3, 16) Explore move Col 4 Row 17 Arrived 57.5 46.37 46.44 100
+57780 (4, 16) Explore move Col 5 Row 17 Arrived 59.0 47.75 46.38 100
+57870 (4, 17) Explore move Col 5 Row 18 Arrived 60.5 49.12 46.31 100
+57960 (4, 13) Find food move Apple Arrived 62.0 50.5 46.06 100
+58050 (4, 13) Find food collect Apple Collected 1 Apple 63.5 51.87 45.06 100
+58140 (4, 13) Find food eat Apple Ate 1 Apple 45.0 53.25 45.06 100
+58590 (4, 13) Find food collect Apple Collected 1 Apple 52.5 60.12 44.06 100
+58680 (4, 13) Find food eat Apple Ate 1 Apple 34.0 61.5 44.06 100
+58770 (5, 14) Reach water move Water Arrived 35.5 62.87 43.94 100
+58860 (5, 14) Reach water drink Water Drank 1 water 37.0 44.25 43.94 100
+58950 (5, 15) Explore move Col 6 Row 16 Arrived 38.5 45.62 43.88 100
+59040 (4, 15) Explore move Col 5 Row 16 Arrived 40.0 47.0 43.81 100
+59130 (3, 15) Explore move Col 4 Row 16 Arrived 41.5 48.37 43.75 100
+59220 (3, 16) Explore move Col 4 Row 17 Arrived 43.0 49.75 43.69 100
+59310 (4, 16) Explore move Col 5 Row 17 Arrived 44.5 51.12 43.62 100
+59400 (4, 17) Explore move Col 5 Row 18 Arrived 46.0 52.5 43.56 100
+59490 (4, 16) Explore move Col 5 Row 17 Arrived 47.5 53.87 43.5 100
+59580 (4, 17) Explore move Col 5 Row 18 Arrived 49.0 55.25 43.44 100
+59670 (4, 16) Explore move Col 5 Row 17 Arrived 50.5 56.62 43.38 100
+59760 (4, 15) Explore move Col 5 Row 16 Arrived 52.0 58.0 43.31 100
+59850 (5, 15) Explore move Col 6 Row 16 Arrived 53.5 59.37 43.25 100
+59940 (5, 14) Explore move Col 6 Row 15 Arrived 55.0 60.75 43.19 100
+60030 (5, 14) Reach water drink Water Drank 1 water 56.5 42.12 43.19 100
+60120 (4, 14) Explore move Col 5 Row 15 Arrived 58.0 43.5 43.12 100
+60210 (3, 14) Explore move Col 4 Row 15 Arrived 59.5 44.87 43.06 100
+60300 (3, 15) Explore move Col 4 Row 16 Arrived 61.0 46.25 43.0 100
+60390 (3, 15) Find food collect Berry Collected 1 Berry 62.5 47.62 42.0 100
+60480 (3, 15) Find food eat Berry Ate 1 Berry 56.0 49.0 42.0 100
+60570 (3, 15) Find food collect Berry Collected 1 Berry 57.5 50.37 41.0 100
+60660 (3, 15) Find food eat Berry Ate 1 Berry 51.0 51.75 41.0 100
+60750 (3, 15) Find food collect Berry Collected 1 Berry 52.5 53.12 40.0 100
+60840 (3, 15) Find food eat Berry Ate 1 Berry 46.0 54.5 40.0 100
+60930 (3, 15) Find food collect Berry Collected 1 Berry 47.5 55.87 39.0 100
+61020 (3, 15) Find food eat Berry Ate 1 Berry 41.0 57.25 39.0 100
+61110 (3, 15) Recover energy rest start Rest started 42.5 58.62 84.0 100
+61200 (3, 15) Explore rest wake Rest ended 44.0 60.0 84.0 100
+61290 (3, 16) Reach water move Water Arrived 45.5 61.37 83.94 100
+61380 (3, 16) Reach water drink Water Drank 1 water 47.0 42.75 83.94 100
+61830 (4, 16) Explore move Col 5 Row 17 Arrived 54.5 49.62 83.88 100
+62280 (4, 17) Explore move Col 5 Row 18 Arrived 62.0 56.5 83.81 100
+62370 (4, 13) Find food move Apple Arrived 63.5 57.87 83.56 100
+62460 (4, 13) Find food collect Apple Collected 1 Apple 65.0 59.25 82.56 100
+62550 (4, 13) Find food eat Apple Ate 1 Apple 46.5 60.62 82.56 100
+62640 (4, 13) Find food collect Apple Collected 1 Apple 48.0 62.0 81.56 100
+62730 (4, 13) Find food eat Apple Ate 1 Apple 29.5 63.37 81.56 100
+62820 (5, 14) Reach water move Water Arrived 31.0 64.75 81.44 100
+62910 (5, 14) Reach water drink Water Drank 1 water 32.5 46.12 81.44 100
+63360 (5, 14) Reach water drink Water Drank 1 water 40.0 33.0 81.44 100
+63810 (5, 15) Explore move Col 6 Row 16 Arrived 47.5 39.87 81.38 100
+64260 (4, 15) Explore move Col 5 Row 16 Arrived 55.0 46.75 81.31 100
+64710 (3, 15) Explore move Col 4 Row 16 Arrived 62.5 53.62 81.25 100
+64800 (3, 15) Find food collect Berry Collected 1 Berry 64.0 55.0 80.25 100
+64890 (3, 15) Find food eat Berry Ate 1 Berry 57.5 56.37 80.25 100
+64980 (3, 15) Find food collect Berry Collected 1 Berry 59.0 57.75 79.25 100
+65070 (3, 15) Find food eat Berry Ate 1 Berry 52.5 59.12 79.25 100
+65160 (3, 15) Find food collect Berry Collected 1 Berry 54.0 60.5 78.25 100
+65250 (3, 15) Find food eat Berry Ate 1 Berry 47.5 61.87 78.25 100
+65340 (3, 15) Find food collect Berry Collected 1 Berry 49.0 63.25 77.25 100
+65430 (3, 15) Find food eat Berry Ate 1 Berry 42.5 64.62 77.25 100
+65520 (3, 16) Reach water move Water Arrived 44.0 66.0 77.19 100
+65610 (3, 16) Reach water drink Water Drank 1 water 45.5 47.37 77.19 100
+66060 (3, 16) Reach water drink Water Drank 1 water 53.0 34.25 77.19 100
+66510 (4, 16) Explore move Col 5 Row 17 Arrived 60.5 41.12 77.12 100
+66600 (4, 13) Find food move Apple Arrived 62.0 42.5 76.94 100
+66690 (4, 13) Find food collect Apple Collected 1 Apple 63.5 43.87 75.94 100
+66780 (4, 13) Find food eat Apple Ate 1 Apple 45.0 45.25 75.94 100
+67230 (4, 13) Find food collect Apple Collected 1 Apple 52.5 52.12 74.94 100
+67680 (4, 13) Find food eat Apple Ate 1 Apple 40.0 59.0 74.94 100
+67770 (4, 14) Explore move Col 5 Row 15 Arrived 41.5 60.37 74.88 100
+67860 (5, 14) Reach water move Water Arrived 43.0 61.75 74.81 100
+67950 (5, 14) Reach water drink Water Drank 1 water 44.5 43.12 74.81 100
+68400 (5, 15) Explore move Col 6 Row 16 Arrived 52.0 50.0 74.75 100
+68850 (4, 15) Explore move Col 5 Row 16 Arrived 59.5 56.87 74.69 100
+68940 (3, 15) Explore move Col 4 Row 16 Arrived 61.0 58.25 74.62 100
+69030 (3, 15) Find food collect Berry Collected 1 Berry 62.5 59.62 73.62 100
+69120 (3, 15) Find food eat Berry Ate 1 Berry 56.0 61.0 73.62 100
+69210 (3, 15) Find food collect Berry Collected 1 Berry 57.5 62.37 72.62 100
+69300 (3, 15) Find food eat Berry Ate 1 Berry 51.0 63.75 72.62 100
+69390 (3, 15) Find food collect Berry Collected 1 Berry 52.5 65.12 71.62 100
+69480 (3, 15) Find food eat Berry Ate 1 Berry 46.0 66.5 71.62 100
+69570 (3, 15) Find food collect Berry Collected 1 Berry 47.5 67.87 70.62 100
+69660 (3, 15) Find food eat Berry Ate 1 Berry 41.0 69.25 70.62 100
+69750 (3, 16) Reach water move Water Arrived 42.5 70.62 70.56 100
+69840 (3, 16) Reach water drink Water Drank 1 water 44.0 52.0 70.56 100
+70290 (3, 16) Reach water drink Water Drank 1 water 51.5 38.87 70.56 100
+70740 (4, 16) Explore move Col 5 Row 17 Arrived 59.0 45.75 70.5 100
+70830 (4, 17) Explore move Col 5 Row 18 Arrived 60.5 47.12 70.44 100
+70920 (4, 13) Find food move Apple Arrived 62.0 48.5 70.19 100
+71010 (4, 13) Find food collect Apple Collected 1 Apple 63.5 49.87 69.19 100
+71100 (4, 13) Find food eat Apple Ate 1 Apple 45.0 51.25 69.19 100
+71550 (4, 13) Find food collect Apple Collected 1 Apple 52.5 58.12 68.19 100
+71640 (4, 13) Find food eat Apple Ate 1 Apple 34.0 59.5 68.19 100
+71730 (4, 14) Explore move Col 5 Row 15 Arrived 35.5 60.87 68.12 100
+71820 (5, 14) Reach water move Water Arrived 37.0 62.25 68.06 100
+71910 (5, 14) Reach water drink Water Drank 1 water 38.5 43.62 68.06 100
+72360 (5, 15) Explore move Col 6 Row 16 Arrived 46.0 50.5 68.0 100
+72810 (4, 15) Explore move Col 5 Row 16 Arrived 53.5 57.37 67.94 100
+72900 (3, 15) Explore move Col 4 Row 16 Arrived 55.0 58.75 67.88 100
+72990 (3, 16) Explore move Col 4 Row 17 Arrived 56.5 60.12 67.81 100
+73080 (3, 16) Reach water drink Water Drank 1 water 58.0 41.5 67.81 100
+73170 (4, 16) Explore move Col 5 Row 17 Arrived 59.5 42.87 67.75 100
+73260 (4, 17) Explore move Col 5 Row 18 Arrived 61.0 44.25 67.69 100
+73350 (4, 13) Find food move Apple Arrived 62.5 45.62 67.44 100
+73440 (4, 13) Find food collect Apple Collected 1 Apple 64.0 47.0 66.44 100
+73530 (4, 13) Find food eat Apple Ate 1 Apple 45.5 48.37 66.44 100
+73980 (4, 13) Find food collect Apple Collected 1 Apple 53.0 55.25 65.44 100
+74070 (4, 13) Find food eat Apple Ate 1 Apple 34.5 56.62 65.44 100
+74160 (4, 14) Explore move Col 5 Row 15 Arrived 36.0 58.0 65.38 100
+74250 (5, 14) Explore move Col 6 Row 15 Arrived 37.5 59.37 65.31 100
+74340 (5, 15) Explore move Col 6 Row 16 Arrived 39.0 60.75 65.25 100
+74430 (5, 15) Reach water drink Water Drank 1 water 40.5 42.12 65.25 100
+74880 (4, 15) Explore move Col 5 Row 16 Arrived 48.0 49.0 65.19 100
+75330 (3, 15) Explore move Col 4 Row 16 Arrived 55.5 55.87 65.12 100
+75420 (3, 16) Explore move Col 4 Row 17 Arrived 57.0 57.25 65.06 100
+75510 (4, 16) Explore move Col 5 Row 17 Arrived 58.5 58.62 65.0 100
+75600 (4, 17) Explore move Col 5 Row 18 Arrived 60.0 60.0 64.94 100
+75690 (4, 17) Reach water drink Water Drank 1 water 61.5 41.37 64.94 100
+75780 (4, 13) Find food move Apple Arrived 63.0 42.75 64.69 100
+75870 (4, 13) Find food collect Apple Collected 1 Apple 64.5 44.12 63.69 100
+75960 (4, 13) Find food eat Apple Ate 1 Apple 46.0 45.5 63.69 100
+76410 (4, 13) Find food collect Apple Collected 1 Apple 53.5 52.37 62.69 100
+76860 (4, 13) Find food eat Apple Ate 1 Apple 41.0 59.25 62.69 100
+76950 (4, 14) Explore move Col 5 Row 15 Arrived 42.5 60.62 62.62 100
+77040 (5, 14) Reach water move Water Arrived 44.0 62.0 62.56 100
+77130 (5, 14) Reach water drink Water Drank 1 water 45.5 43.37 62.56 100
+77580 (5, 15) Explore move Col 6 Row 16 Arrived 53.0 50.25 62.5 100
+78030 (4, 15) Explore move Col 5 Row 16 Arrived 60.5 57.12 62.44 100
+78120 (4, 13) Find food move Apple Arrived 62.0 58.5 62.31 100
+78210 (4, 13) Find food collect Apple Collected 1 Apple 63.5 59.87 61.31 100
+78300 (4, 13) Find food eat Apple Ate 1 Apple 45.0 61.25 61.31 100
+78390 (4, 13) Find food collect Apple Collected 1 Apple 46.5 62.62 60.31 100
+78480 (4, 13) Find food eat Apple Ate 1 Apple 28.0 64.0 60.31 100
+78570 (5, 14) Reach water move Water Arrived 29.5 65.37 60.19 100
+78660 (5, 14) Reach water drink Water Drank 1 water 31.0 46.75 60.19 100
+79110 (5, 14) Reach water drink Water Drank 1 water 38.5 33.62 60.19 100
+79560 (5, 15) Explore move Col 6 Row 16 Arrived 46.0 40.5 60.12 100
+80010 (4, 15) Explore move Col 5 Row 16 Arrived 53.5 47.37 60.06 100
+80460 (4, 16) Explore move Col 5 Row 17 Arrived 61.0 54.25 60.0 100
+80550 (4, 13) Find food move Apple Arrived 62.5 55.62 59.81 100
+80640 (4, 13) Find food collect Apple Collected 1 Apple 64.0 57.0 58.81 100
+80730 (4, 13) Find food eat Apple Ate 1 Apple 45.5 58.37 58.81 100
+80820 (4, 13) Find food collect Apple Collected 1 Apple 47.0 59.75 57.81 100
+80910 (4, 13) Find food eat Apple Ate 1 Apple 28.5 61.12 57.81 100
+81000 (5, 14) Reach water move Water Arrived 30.0 62.5 57.69 100
+81090 (5, 14) Reach water drink Water Drank 1 water 31.5 43.87 57.69 100
+81540 (4, 14) Explore move Col 5 Row 15 Arrived 39.0 50.75 57.62 100
+81990 (3, 14) Explore move Col 4 Row 15 Arrived 46.5 57.62 57.56 100
+82080 (3, 15) Explore move Col 4 Row 16 Arrived 48.0 59.0 57.5 100
+82170 (3, 16) Explore move Col 4 Row 17 Arrived 49.5 60.37 57.44 100
+82260 (3, 16) Reach water drink Water Drank 1 water 51.0 41.75 57.44 100
+82710 (2, 16) Explore move Col 3 Row 17 Arrived 58.5 48.62 57.38 100
+82800 (1, 16) Explore move Col 2 Row 17 Arrived 60.0 50.0 57.31 100
+82890 (2, 15) Find food move Berry Arrived 61.5 51.37 57.19 100
+82980 (2, 15) Find food collect Berry Collected 1 Berry 63.0 52.75 56.19 100
+83070 (2, 15) Find food eat Berry Ate 1 Berry 56.5 54.12 56.19 100
+83160 (2, 15) Find food collect Berry Collected 1 Berry 58.0 55.5 55.19 100
+83250 (2, 15) Find food eat Berry Ate 1 Berry 51.5 56.87 55.19 100
+83340 (2, 15) Find food collect Berry Collected 1 Berry 53.0 58.25 54.19 100
+83430 (2, 15) Find food eat Berry Ate 1 Berry 46.5 59.62 54.19 100
+83520 (2, 15) Find food collect Berry Collected 1 Berry 48.0 61.0 53.19 100
+83610 (2, 15) Find food eat Berry Ate 1 Berry 41.5 62.37 53.19 100
+83700 (2, 16) Reach water move Water Arrived 43.0 63.75 53.12 100
+83790 (2, 16) Reach water drink Water Drank 1 water 44.5 45.12 53.12 100
+84240 (2, 16) Reach water drink Water Drank 1 water 52.0 32.0 53.12 100
+84690 (3, 16) Explore move Col 4 Row 17 Arrived 59.5 38.87 53.06 100
+84780 (4, 16) Explore move Col 5 Row 17 Arrived 61.0 40.25 53.0 100
+84870 (4, 13) Find food move Apple Arrived 62.5 41.62 52.81 100
+84960 (4, 13) Find food collect Apple Collected 1 Apple 64.0 43.0 51.81 100
+85050 (4, 13) Find food eat Apple Ate 1 Apple 45.5 44.37 51.81 100
+85500 (4, 13) Find food collect Apple Collected 1 Apple 53.0 51.25 50.81 100
+85950 (4, 13) Find food eat Apple Ate 1 Apple 40.5 58.12 50.81 100
+86040 (4, 14) Explore move Col 5 Row 15 Arrived 42.0 59.5 50.75 100
+86130 (5, 14) Explore move Col 6 Row 15 Arrived 43.5 60.87 50.69 100
+86220 (5, 14) Reach water drink Water Drank 1 water 45.0 42.25 50.69 100
+86400 (5, 15) Explore move Col 6 Row 16 Arrived 48.0 45.0 50.62 100
+CHECK 86400 {'hunger': 47.999999999918145, 'thirst': 44.999999999869424, 'energy': 50.625, 'health': 100, 'hungry_seconds': 0, 'thirsty_seconds': 0, 'resting': False} {'move': 226, 'drink': 65, 'collect': 121, 'eat': 121, 'rest': 4} 537 0 memory 90 inference_ms 260623 wall 519.34 death None {'Arrived': 226, 'Drank 1 water': 65, 'Collected 1 Apple': 37, 'Ate 1 Apple': 37, 'Collected 1 Berry': 84, 'Ate 1 Berry': 84, 'Rest started': 2, 'Rest ended': 2}
+Verified final recovery llama31-00ce431bde384035b32c860e7d7c2bff 519.49

@@ -17,6 +17,8 @@ from construction import CHEST
 from farm_menu import FarmMenu, draw_plots, KEYS
 from resources import ResourceManager
 from interactions import World
+from registry import new_world
+from controllers import Controllers
 from walker import draw_walker
 from atmosphere import Atmosphere
 from environment import Calendar, config
@@ -42,7 +44,8 @@ def tile_at(position):
     return None
 
 
-def main(initial_seconds=0, runtime=None, display_path=PREFERENCES):
+def main(initial_seconds=0, runtime=None, display_path=PREFERENCES, population='llama'):
+    controllers = None
     # Let SDL use the monitor's physical pixels even with Windows scaling enabled.
     os.environ.setdefault("SDL_WINDOWS_DPI_AWARENESS","permonitorv2")
     pg.display.init()
@@ -51,7 +54,9 @@ def main(initial_seconds=0, runtime=None, display_path=PREFERENCES):
         display = Display(display_path)
         screen = display.canvas
         pg.display.set_caption("Smallville | Willow Creek")
-        world = runtime.world if runtime else World(ResourceManager(make_map()),cycle=Calendar(config()))
+        world = runtime.world if runtime else new_world(population, Calendar(config()), factory=World)
+        if not runtime:
+            controllers = Controllers(world)
         resources = world.resources
         grid = resources.grid
         counts = Counter(tile for row in grid for tile in row)
@@ -62,8 +67,8 @@ def main(initial_seconds=0, runtime=None, display_path=PREFERENCES):
         base = render_map(grid, False, depleted, picker)
         maps = {False: base, True: with_grid(base)}
         atmosphere = Atmosphere(world.clock.cycle.seed)
-        active = "E1"
-        movement = world.entities[active].movement
+        active = next(iter(world.entities),None)
+        movement = world.entities[active].movement if active else None
         chosen = {key: 0 for key in world.entities}
         held = []
         overlay = True
@@ -88,6 +93,15 @@ def main(initial_seconds=0, runtime=None, display_path=PREFERENCES):
             with runtime.frame() if runtime else nullcontext():
                 if not runtime:
                     world.update(start - previous)
+                    controllers.pump()
+                keys = list(world.entities)
+                if active not in keys:
+                    active = next(iter(keys),None)
+                    movement = world.entities[active].movement if active else None
+                    held.clear()
+                    farm.open = menu.open = build.open = False
+                if active:
+                    chosen.setdefault(active,0)
                 previous = start
                 for event in pg.event.get():
                     if event.type == pg.QUIT:
@@ -132,7 +146,7 @@ def main(initial_seconds=0, runtime=None, display_path=PREFERENCES):
                         pointer, selected = pick(event.pos)
                     keydown = event.type == pg.KEYDOWN and not getattr(event,"repeat",False)
                     left = event.type == pg.MOUSEBUTTONDOWN and event.button == 1
-                    if keydown and event.key == pg.K_a:
+                    if keydown and event.key == pg.K_a and active and not world.entities[active].owner:
                         mode = world.entities[active].control.mode
                         world.set_mode(active,BASIC_AUTO if mode==MANUAL else MANUAL)
                         held.clear()
@@ -142,14 +156,18 @@ def main(initial_seconds=0, runtime=None, display_path=PREFERENCES):
                     if keydown and event.key == pg.K_v:
                         panel.show_controls = not panel.show_controls
                         continue
-                    if keydown and pg.K_1 <= event.key <= pg.K_3:
-                        active = f"E{event.key - pg.K_1 + 1}"
+                    if keydown and keys and (pg.K_1 <= event.key <= pg.K_9 or event.key==pg.K_n):
+                        index = (keys.index(active)+1)%len(keys) if event.key==pg.K_n else event.key-pg.K_1
+                        if index>=len(keys):
+                            continue
+                        active = keys[index]
+                        chosen.setdefault(active,0)
                         movement = world.entities[active].movement
                         held.clear()
                         if world.entities[active].control.mode != MANUAL:
                             farm.open = build.open = menu.open = False
                         continue
-                    if world.entities[active].control.mode != MANUAL:
+                    if not active or world.entities[active].control.mode != MANUAL:
                         # Global display, inspection and clock commands stay available.
                         if left and event.pos[1] < HEADER:
                             panel.clock_click(event.pos)
@@ -225,7 +243,7 @@ def main(initial_seconds=0, runtime=None, display_path=PREFERENCES):
                         if resources.at(selected):
                             panel.feedback("Debug", world.debug_collect(selected))
                     if event.type == pg.KEYDOWN:
-                        if event.key == pg.K_i:
+                        if event.key == pg.K_i and active:
                             chosen[active] += 1
                         if event.key == pg.K_TAB:
                             panel.show_terrain = not panel.show_terrain
@@ -270,7 +288,7 @@ def main(initial_seconds=0, runtime=None, display_path=PREFERENCES):
                 draw_plots(screen,world.farm)
                 draw_structures(screen,world)
                 panel.active = active
-                panel.item = selected_item(world, active, chosen)
+                panel.item = selected_item(world, active, chosen) if active else None
                 panel.build = build
                 for entity in world.entities.values():
                     draw_walker(screen, entity.movement, overlay and entity.id == active)
@@ -282,7 +300,7 @@ def main(initial_seconds=0, runtime=None, display_path=PREFERENCES):
                 for entity in world.entities.values():
                     panel.badge(screen, entity)
                 panel.draw(screen, grid, selected, lines, movement, overlay)
-                if world.entities[active].control.mode == MANUAL:
+                if active and world.entities[active].control.mode == MANUAL:
                     menu.draw(screen, panel)
                     build.draw(screen,panel,tile_at(pointer) if pointer else None)
                 if farm.open:
@@ -295,6 +313,8 @@ def main(initial_seconds=0, runtime=None, display_path=PREFERENCES):
                 runtime.monitor.frames += 1
             sleep(max(0, 1/FPS - (perf_counter()-start)))
     finally:
+        if controllers:
+            controllers.close()
         pg.quit()
 
 
@@ -308,12 +328,13 @@ def launch():
     parser.add_argument("--run", default="default")
     parser.add_argument("--test", action="store_true")
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--population", choices=("llama","empty","demo"), default="llama")
     args = parser.parse_args()
     if args.offline:
-        main()
+        main(population=args.population)
         return
     try:
-        with Store(args.run, args.test, configured=True) as store, Runtime(store) as runtime:
+        with Store(args.run, args.test, configured=True, population=args.population) as store, Runtime(store) as runtime:
             print("Logging to",store.database,store.run_id,"from tick",store.world.clock.tick)
             main(runtime=runtime)
     except (psycopg.Error, WriterBusy, Interrupted, ValueError) as exc:

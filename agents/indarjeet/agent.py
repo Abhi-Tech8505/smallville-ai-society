@@ -14,7 +14,7 @@ class AgentState:
     energy: int = 80
     health: int = 100
     position: tuple[int, int] = (0, 0)
-    inventory: list[str] = field(default_factory=list)
+    inventory: list[str] | dict[str, int] = field(default_factory=list)
     history: list[dict[str, Any]] = field(default_factory=list)
     goals: list[str] = field(default_factory=list)
     plan: str = ""

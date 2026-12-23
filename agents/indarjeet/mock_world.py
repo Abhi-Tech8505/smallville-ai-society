@@ -22,7 +22,7 @@ class MockWorld:
     food_tiles = {(0, 2), (4, 0)}
     water_tiles = {(3, 2), (4, 2)}
     rocks_tiles = {(2, 2)}
-    _target_pattern = re.compile(r"^tile:\s*(-?\d+)\s*,\s*(-?\d+)$")
+    _target_pattern = re.compile(r"^tile:\s*(-?\d{1,4})\s*,\s*(-?\d{1,4})$")
 
     def visible_tiles(self, position: tuple[int, int], radius: int = 3) -> list[dict[str, Any]]:
         x, y = position

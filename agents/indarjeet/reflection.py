@@ -19,7 +19,7 @@ def summarize_outcomes(outcomes: Sequence[str], max_items: int = 5) -> str:
 def reflect_on_outcome(state: AgentState, action: str, outcome: str) -> None:
     if "failed" in outcome.lower():
         state.plan = f"Previous {action} action failed; choose a different valid target or action."
-        if "reassess the world before acting" not in state.goals:
+        if "Reassess the world before acting" not in state.goals:
             state.goals.append("Reassess the world before acting")
     elif action == "drink" and "thirst decreased" in outcome:
         state.goals = [goal for goal in state.goals if "water" not in goal.lower()]

@@ -31,7 +31,7 @@ def exercise(world):
 
 class SnapshotTests(unittest.TestCase):
     def test_round_trip(self):
-        world = World(ResourceManager(make_map()))
+        world = World.demo(ResourceManager(make_map()))
         exercise(world)
         saved = canonical(world)
         restored = restore(saved,world.events)

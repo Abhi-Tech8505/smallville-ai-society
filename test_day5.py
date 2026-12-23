@@ -9,7 +9,7 @@ from terrain import make_map
 class InteractionTests(unittest.TestCase):
     def setUp(self):
         self.resources = ResourceManager(make_map())
-        self.world = World(self.resources)
+        self.world = World.demo(self.resources)
         self.act = self.world.interact
         self.a, self.b, self.c = self.world.entities.values()
         self.berry = (2,15)

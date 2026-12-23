@@ -30,7 +30,7 @@ def reload(w):
 
 class AutomationTests(unittest.TestCase):
     def test_handoff_and_reserved_mode(self):
-        w = World(ResourceManager(make_map()))
+        w = World.demo(ResourceManager(make_map()))
         a = w.entities["E1"]
         self.assertTrue(a.movement.navigate((3,13)))
         w.update(.125)
@@ -262,7 +262,7 @@ class AutomationTests(unittest.TestCase):
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         import pygame as pg
         import main
-        w = World(ResourceManager(make_map()))
+        w = World.demo(ResourceManager(make_map()))
         def key(k):
             return pg.event.Event(pg.KEYDOWN,key=k)
         def frames():
@@ -311,7 +311,7 @@ class AutomationTests(unittest.TestCase):
         self.assertEqual(restore(old,w.events).entities["E1"].control.mode,MANUAL)
 
     def test_frame_partition_and_restart(self):
-        w = World(ResourceManager(make_map()))
+        w = World.demo(ResourceManager(make_map()))
         enable(w)
         for entity in w.entities.values():
             entity.thirst = 58

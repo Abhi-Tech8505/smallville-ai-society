@@ -10,8 +10,8 @@ from runtime import Runtime, Interrupted
 from automation import BASIC_AUTO, MANUAL
 
 
-def serve(run, test=False, seconds=None, pause_at=None, resume_at=None, auto=(), manual=()):
-    with Store(run, test, configured=True) as store:
+def serve(run, test=False, seconds=None, pause_at=None, resume_at=None, auto=(), manual=(), population="llama"):
+    with Store(run, test, configured=True, population="demo" if auto or manual else population) as store:
         for actor in auto:
             store.world.set_mode(actor,BASIC_AUTO)
         for actor in manual:
@@ -38,6 +38,7 @@ def serve(run, test=False, seconds=None, pause_at=None, resume_at=None, auto=(),
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run",default="default")
+    parser.add_argument("--population", choices=("llama","demo","empty"),default="llama")
     parser.add_argument("--test",action="store_true")
     parser.add_argument("--seconds",type=int)
     parser.add_argument("--pause-at",type=float)

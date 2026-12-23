@@ -4,6 +4,7 @@ from threading import Event, Lock, Thread
 from time import monotonic
 import sys
 from monitor import Monitor
+from controllers import Controllers
 
 
 class Interrupted(RuntimeError):
@@ -14,6 +15,7 @@ class Runtime:
     def __init__(self, store):
         self.store = store
         self.world = store.world
+        self.controllers = Controllers(self.world)
         self.lock = Lock()
         self.stop = Event()
         self.failure = None
@@ -53,6 +55,8 @@ class Runtime:
             self.monitor.missed += int(max(0,end-boundary))
         self.world.update(now - self.previous)
         self.previous = now
+        if not self.stop.is_set():
+            self.controllers.pump()
 
     def _heartbeat(self):
         while not self.stop.wait(max(0, self.deadline - monotonic())):
@@ -76,7 +80,10 @@ class Runtime:
     def __exit__(self, kind, error, trace):
         self.stop.set()
         self.thread.join()
-        if kind is None:
-            self._sync(monotonic())
-            self.store.save(recover=True)
-            self.monitor.report(True)
+        try:
+            if kind is None:
+                self._sync(monotonic())
+                self.store.save(recover=True)
+                self.monitor.report(True)
+        finally:
+            self.controllers.close()

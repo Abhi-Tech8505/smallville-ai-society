@@ -76,3 +76,43 @@ def decide(prompt: str, model: str = "llama3.2:1b") -> dict[str, str | int]:
 
     logger.error("Ollama decision invalid after one retry; using safe rest action.")
     return dict(SAFE_DECISION)
+
+
+def choose(context, model="llama3.2:1b", *, client=None):
+    """Constrain the complete action and arguments together. Never invent a fallback."""
+    prompt, choices, condition, inventory = context
+    schema = {"type": "object", "properties": {
+        "choice": {"type": "string", "enum": list(choices)},
+        "reason": {"type": "string"}},
+        "required": ["choice","reason"], "additionalProperties": False}
+    examples = [
+        ("Available here: gather food to eat. Holding no food. Hunger 90% URGENT.", "gather food to eat","Hungry without food"),
+        ("Available here: gather food to eat, eat food to reduce hunger. Holding food. Hunger 90% URGENT.", "eat food to reduce hunger","Hungry with food"),
+        ("Available here: drink water to reduce thirst. Holding no food. Thirst 90% URGENT.", "drink water to reduce thirst","Thirsty"),
+        ("Available here: rest to recover energy. Holding no food. Exhaustion 90% URGENT.", "rest to recover energy","Exhausted"),
+    ]
+    messages = [dict(role="system",content=(
+        "Choose one legal action to solve your urgent need, otherwise explore. "
+        "Give a brief reason. Available choices: " + ", ".join(choices) + "\n" + prompt))]
+    for situation, choice, reason in examples:
+        messages.extend([dict(role="user",content=situation),
+                         dict(role="assistant",content=json.dumps(dict(choice=choice,reason=reason)))])
+    # Repeat immediate affordances after historical context for small context models.
+    here = sorted((name for name in choices if not name.startswith("move")),
+                  key=lambda name: name.startswith(("rest","talk","share","store")))
+    messages.append(dict(role="user",content="Available here: " + ", ".join(here)
+                         + ". " + inventory + " " + condition))
+    result = (client or ollama).chat(model=model, messages=messages, format=schema,
+                                    options={"temperature": 0, "num_predict": 100})
+    answer = json.loads(result["message"]["content"])
+    command = choices[answer["choice"]].copy()
+    reason = answer["reason"]
+    if not isinstance(reason, str):
+        raise ValueError("Expected reason text")
+    if client is not None:
+        if command["action"] == "talk":
+            command["message"] = reason[:256]
+        return dict(command, reason=reason[:256])
+    from validation import validate_decision
+    message = reason if command["action"] in ("talk", "share") else ""
+    return validate_decision(dict(command, duration_s=1, message=message, reason=reason))

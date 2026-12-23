@@ -45,6 +45,10 @@ def validate_decision(value: Any) -> dict[str, str | int]:
     if value["action"] not in {"talk", "share"} and value["message"] != "":
         raise ValidationError("message must be empty unless action is talk or share.")
 
+    if value["action"] in {"move", "gather", "drink"}:
+        from mock_world import MockWorld
+        if MockWorld.parse_target(value["target"]) is None:
+            raise ValidationError("Expected tile: x,y")
     return dict(value)
 
 

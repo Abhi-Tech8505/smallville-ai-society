@@ -17,7 +17,7 @@ from terrain import make_map
 
 
 def fresh(settings=None):
-    return World(ResourceManager(make_map()),cycle=Calendar(settings or config()))
+    return World.demo(ResourceManager(make_map()),cycle=Calendar(settings or config()))
 
 
 def resume(w):
@@ -92,7 +92,7 @@ class CalendarTests(unittest.TestCase):
                 Calendar(d)
 
     def test_legacy(self):
-        w = World(ResourceManager(make_map()),cycle=Cycle())
+        w = World.demo(ResourceManager(make_map()),cycle=Cycle())
         w.update(300)
         data = snapshot(w)
         del data["calendar"]

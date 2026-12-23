@@ -11,10 +11,8 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from dotenv import load_dotenv
 
-from interactions import Event, World
+from interactions import Event
 from recovery import restore, snapshot
-from resources import ResourceManager
-from terrain import make_map
 
 ROOT = Path(__file__).resolve().parent
 LIVE = "smallville_world"
@@ -51,7 +49,8 @@ class WriterBusy(RuntimeError):
 
 
 class Store:
-    def __init__(self, run_id="default", test=False, configured=False):
+    def __init__(self, run_id="default", test=False, configured=False, population=None):
+        self.population = population or ("demo" if test else "llama")
         if not run_id.strip():
             raise ValueError("Run ID cannot be blank")
         self.run_id = run_id
@@ -125,7 +124,8 @@ class Store:
                     self.pending.append(self.world.events[-1])
             else:
                 db.execute("INSERT INTO simulation_runs(run_id) VALUES (%s)",key)
-                self.world = World(ResourceManager(make_map()),cycle=Calendar(config()) if self.configured else None)
+                from registry import new_world
+                self.world = new_world(self.population, Calendar(config()) if self.configured else None)
                 self.pending.extend(self.world.events)
                 self._write(0, False)
                 self.commit = self.attempt

@@ -1,6 +1,6 @@
 """Local, single-threaded world rules. No display or input dependencies."""
 from collections import Counter, deque
-from automation import AutoRules, Control, MANUAL, BASIC_AUTO, EXTERNAL_AGENT, MODES, decide
+from automation import AutoRules, Control, MANUAL, BASIC_AUTO, EXTERNAL_AGENT, UNASSIGNED, MODES, decide
 from dataclasses import dataclass, field
 
 from navigation import Movement, find_path, manhattan, neighbors
@@ -42,8 +42,12 @@ class Entity(Vitals):
     drunk: int = 0
     control: Control = field(default_factory=Control)
 
+    owner: object = field(default=None, repr=False)
+
     def accepts(self, controller):
-        return self.control.mode == controller and controller != EXTERNAL_AGENT
+        if self.owner is not None:
+            return controller is self.owner and self.owner.active and self.control.mode == EXTERNAL_AGENT
+        return self.control.mode == controller and controller in (MANUAL,BASIC_AUTO)
 
     @property
     def position(self):
@@ -78,7 +82,7 @@ class Occupancy:
 
 
 class World:
-    def __init__(self, resources, spawns=SPAWNS, cycle=None, rules=None, recipes=RECIPES,
+    def __init__(self, resources, spawns=(), cycle=None, rules=None, recipes=RECIPES,
                  blueprints=BLUEPRINTS, structures=(), farm=None, auto_rules=AutoRules()):
         self.auto_rules = auto_rules
         self.farm = farm if farm is not None else Farm()
@@ -92,6 +96,7 @@ class World:
         self.clock = cycle if isinstance(cycle,Simulation) else Simulation() if cycle is None else Simulation(cycle)
         self.resources = resources
         self.entities = {}
+        self.agents = {}
         self.events = deque(maxlen=80)
         self.event_sink = None
         self._completed = set()
@@ -102,14 +107,25 @@ class World:
             # Existing buildings can legitimately separate previously connected characters.
             if not view.is_walkable(pos) or (not self.structures and find_path(resources, spawns[0], pos) is None):
                 raise ValueError("Spawn must be free, walkable and connected")
-            entity = Entity(key, Movement(view, pos),
-                            hunger=self.rules.points(self.rules.initial_hunger),
-                            thirst=self.rules.points(self.rules.initial_thirst),
-                            energy=self.rules.maximum, health=self.rules.maximum)
-            entity.movement.can_move = entity.mobile
-            entity.movement.accepts = entity.accepts
-            self.entities[key] = entity
+            self.spawn(key, pos)
         self._event("spawn", "World", f"{len(self.entities)} entities ready")
+
+    @classmethod
+    def demo(cls, resources, **kwargs):
+        return cls(resources, SPAWNS, **kwargs)
+
+    def spawn(self, key, pos):
+        if not key or key in self.entities:
+            raise ValueError("Invalid or duplicate entity ID")
+        view = Occupancy(self, key)
+        entity = Entity(key, Movement(view, pos),
+                        hunger=self.rules.points(self.rules.initial_hunger),
+                        thirst=self.rules.points(self.rules.initial_thirst),
+                        energy=self.rules.maximum, health=self.rules.maximum)
+        entity.movement.can_move = entity.mobile
+        entity.movement.accepts = entity.accepts
+        self.entities[key] = entity
+        return entity
 
     def _event(self, action, actor, text):
         self._number += 1
@@ -127,6 +143,11 @@ class World:
         if mode not in MODES:
             raise ValueError("Unknown control mode")
         e = self.entities[actor]
+        if e.owner is not None and mode != EXTERNAL_AGENT:
+            raise ValueError("Registered entity has exclusive external ownership")
+        # Legacy callers could reserve an unowned character, disabling input.
+        if mode == EXTERNAL_AGENT and e.owner is None:
+            mode = UNASSIGNED
         if mode == e.control.mode:
             return
         if e.movement.path:
@@ -142,6 +163,7 @@ class World:
                 self._event("survival", entity.id, notice)
             if entity.incapacitated and entity.movement.status != "Incapacitated":
                 entity.movement.stop("Incapacitated")
+                self._finish_route(entity)
         for entity in self.entities.values():
             if entity.control.mode == BASIC_AUTO:
                 decide(self,entity)
@@ -159,6 +181,19 @@ class World:
                 self._event("survival",entity.id,"Low energy")
             if not motion.path:
                 self._event("move", entity.id, motion.status)
+                self._finish_route(entity)
+
+    @staticmethod
+    def _finish_route(entity):
+        owner = entity.owner
+        if owner and owner.feedback.get("target"):
+            status = entity.movement.status
+            owner.feedback = dict(success=status=="Arrived",reason=status)
+            entity.control.last = status
+            if status=="Arrived":
+                owner.successes += 1
+            else:
+                owner.failures += 1
 
     def nearby_resources(self, actor, radius=3):
         x, y = self.entities[actor].position

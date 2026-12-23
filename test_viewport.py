@@ -93,7 +93,7 @@ class ViewportTests(unittest.TestCase):
     def test_settings_cancel_apply(self):
         pg.display.init()
         display = Display(None)
-        world = World(ResourceManager(make_map()))
+        world = World.demo(ResourceManager(make_map()))
         original = world.clock
         def click(rect):
             return pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=rect.center)
@@ -106,7 +106,7 @@ class ViewportTests(unittest.TestCase):
             self.assertIs(original,world.clock)
 
     def test_resized_actions_and_f11(self):
-        w = World(ResourceManager(make_map()))
+        w = World.demo(ResourceManager(make_map()))
         e = w.entities["E1"]
         e.inventory.update({"Log":8,"Stone":6,"Grain Seed":1})
         size = (1000,630)

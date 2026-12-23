@@ -2,7 +2,7 @@
 from dataclasses import asdict, replace
 
 from interactions import World
-from automation import AutoRules, Control
+from automation import AutoRules, Control, EXTERNAL_AGENT, UNASSIGNED
 from farming import Farm
 from environment import Calendar
 from resources import ResourceManager
@@ -33,7 +33,7 @@ def snapshot(world):
                              drunk=e.drunk, position=m.position, speed=m.speed,
                              path=list(m.path), progress=m.progress, facing=m.facing,
                              destination=m.destination, status=m.status))
-    return dict(version=2, rules=asdict(world.rules), grid=r.grid, intervals=r.rates,
+    return dict(version=2, agents=[a.record() for a in world.agents.values()], rules=asdict(world.rules), grid=r.grid, intervals=r.rates,
                 survival_balance=2,
                 auto_rules=asdict(world.auto_rules),
                 calendar=world.clock.record() if isinstance(world.clock,Calendar) else None,
@@ -55,7 +55,7 @@ def restore(data, history):
     for pos, qty in zip(r._resources, data["quantities"], strict=True):
         r._resources[pos] = replace(r.at(pos), quantity=qty)
     r._remaining = {tuple(pos): count for pos,count in data["timers"]}
-    spawns = [tuple(e["position"]) for e in data["entities"]]
+    spawns = ()
     rules = SurvivalRules()
     if data["version"] == 2:
         saved_rules = data["rules"]
@@ -68,7 +68,7 @@ def restore(data, history):
     world = World(r, spawns, clock, rules, recipes, blueprints, structures,
                   Farm.load(data.get("farm", {})), AutoRules(**data.get("auto_rules",{})))
     for saved in data["entities"]:
-        e = world.entities[saved["id"]]
+        e = world.spawn(saved["id"], tuple(saved["position"]))
         e.control = Control.load(saved.get("control",{}))
         e.inventory.update(saved["inventory"])
         e.inbox.extend(map(tuple, saved["inbox"]))
@@ -82,6 +82,12 @@ def restore(data, history):
         m.facing = tuple(saved["facing"])
         m.destination = tuple(saved["destination"]) if saved["destination"] else None
         m.status = saved["status"]
+    from registry import Registration, bind
+    for row in data.get("agents", []):
+        bind(world, Registration(**row), restoring=True)
+    for e in world.entities.values():
+        if e.owner is None and e.control.mode==EXTERNAL_AGENT:
+            e.control.mode = UNASSIGNED
     c = world.clock
     c.tick, c._phase, c._pending = data["tick"], data["phase"], data["pending"]
     c.running, c.weather = data["running"], data["weather"]

@@ -35,7 +35,7 @@ class EnvironmentTests(unittest.TestCase):
                 pg.event.post(pg.event.Event(pg.KEYDOWN, key=pg.K_g) if len(frames) == 1 else stop)
 
             with patch.object(pg.display, "flip", inspect_frame):
-                main.main()
+                main.main(population="demo")
             self.assertEqual(len(frames), 2)
             self.assertNotEqual(*frames)
             self.assertFalse(pg.display.get_init())

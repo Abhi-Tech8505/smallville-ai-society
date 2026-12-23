@@ -94,7 +94,7 @@ class NavigationTests(unittest.TestCase):
             [pg.event.Event(pg.QUIT)]]
         with patch.object(pg.event,"get",side_effect=events), patch.object(
                 main.Panel,"draw",autospec=True) as draw:
-            main.main()
+            main.main(population="demo")
         panel, _, _, _, _, movement, overlay = draw.call_args.args
         self.assertFalse(overlay)
         self.assertEqual(panel.resources.at((11,7)).quantity,4)

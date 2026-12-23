@@ -139,7 +139,7 @@ class CraftTests(unittest.TestCase):
         self.assertEqual(loaded.entities["E1"].inventory["Stone Axe"],1)
 
     def test_window_input_and_click_isolation(self):
-        w = World(ResourceManager(make_map()))
+        w = World.demo(ResourceManager(make_map()))
         w.entities["E1"].inventory.update(Log=5,Stone=3)
         def key(k):
             return pg.event.Event(pg.KEYDOWN,key=k)

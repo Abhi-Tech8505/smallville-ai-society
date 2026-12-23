@@ -45,7 +45,7 @@ class TargetingTests(unittest.TestCase):
                     self.assertEqual(self.pick(point), (i,j))
 
     def test_preview_matches_validation(self):
-        world = World(ResourceManager(self.grid))
+        world = World.demo(ResourceManager(self.grid))
         tree = self.pick((166,418))
         self.assertIsNone(world.resource_reason("E2","collect",tree))
         self.assertEqual(world.resource_reason("E1","collect",tree),"Out of reach")
@@ -83,7 +83,7 @@ class TargetingTests(unittest.TestCase):
             observed.append((selected,panel.notice[1],panel.notice[2],panel.world))
 
         with patch.object(pg.event,"get",side_effect=frames), patch.object(main.Panel,"draw",inspect):
-            main.main()
+            main.main(population="demo")
         world = observed[-1][3]
         self.assertEqual(observed[0][0],(5,13))
         self.assertTrue(observed[0][2])

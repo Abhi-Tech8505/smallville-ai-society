@@ -12,10 +12,10 @@ from typing import Any
 
 from agent import AgentState
 from database import Database
-from inference import decide
+from inference import choose as decide
 from memory import MemoryService
 from mock_world import MockWorld
-from prompts import build_prompt
+from prompts import build_prompt, mock_choices
 from reflection import make_private_conversation_memory, reflect_on_outcome
 from retrieval import MemoryRetriever
 from validation import validate_starting_state
@@ -82,8 +82,8 @@ def run_experiment(database: Database) -> None:
         memories=(),
         position=high_thirst_state.position,
     )
-    memory_on = decide(memory_on_prompt)
-    memory_off = decide(memory_off_prompt)
+    memory_on = decide(mock_choices(MockWorld(), high_thirst_state, memory_on_prompt))
+    memory_off = decide(mock_choices(MockWorld(), high_thirst_state, memory_off_prompt))
 
     print("Memory ON vs. Memory OFF")
     print(f"{'Condition':<14} {'Action':<10} {'Chosen target':<20} {'Memory IDs'}")
@@ -124,7 +124,7 @@ def run_heartbeat(database: Database, duration_s: int, log_path: Path) -> None:
                 goals=state.goals,
                 plan=state.plan,
             )
-            decision = decide(prompt)
+            decision = decide(mock_choices(world, state, prompt))
             action_result = world.apply_action(state, decision)
             state.history.append(
                 {

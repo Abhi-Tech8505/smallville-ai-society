@@ -116,6 +116,15 @@ class Database:
                     (AGENT_ID, json.dumps(state)),
                 )
                 for draft in memories:
+                    if draft.memory_type == "world":
+                        # The state upsert above serializes private writes for this ID.
+                        existing = connection.execute(
+                            "UPDATE memories SET created_at=NOW() WHERE agent_id=%s "
+                            "AND memory_type='world' AND text=%s RETURNING id",
+                            (AGENT_ID,draft.text)).fetchone()
+                        if existing:
+                            inserted_ids.append(existing[0])
+                            continue
                     row = connection.execute(
                         """
                         INSERT INTO memories
@@ -134,6 +143,13 @@ class Database:
                     if row is None:
                         raise RuntimeError("Memory insert did not return an ID.")
                     inserted_ids.append(int(row[0]))
+                if any(m.memory_type=="world" for m in memories):
+                    connection.execute(
+                        "DELETE FROM memories WHERE id IN (SELECT id FROM memories "
+                        "WHERE agent_id=%s AND memory_type='world' ORDER BY created_at DESC,id DESC OFFSET 128)",
+                        (AGENT_ID,))
+                    self.memory_count = connection.execute(
+                        "SELECT count(*) FROM memories WHERE agent_id=%s",(AGENT_ID,)).fetchone()[0]
         return inserted_ids
 
     def search_memories(

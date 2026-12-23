@@ -10,7 +10,7 @@ from terrain import make_map
 
 class SimulationTests(unittest.TestCase):
     def setUp(self):
-        self.world = World(ResourceManager(make_map()))
+        self.world = World.demo(ResourceManager(make_map()))
         self.clock = self.world.clock
         self.water = (12,10)
 
@@ -30,7 +30,7 @@ class SimulationTests(unittest.TestCase):
 
     def test_frame_partition_independence(self):
         def replay(chunks):
-            world = World(ResourceManager(make_map()), cycle=Cycle(weather_seconds=2))
+            world = World.demo(ResourceManager(make_map()), cycle=Cycle(weather_seconds=2))
             world.debug_collect(self.water)
             world.entities["E1"].movement.navigate((17,2))
             for seconds in chunks:
@@ -115,7 +115,7 @@ class SimulationTests(unittest.TestCase):
                                       (660,2,"06:00","Sunrise")])
 
     def test_custom_cycle_and_smooth_twilight(self):
-        world = World(ResourceManager(make_map()), cycle=Cycle(day_seconds=240,
+        world = World.demo(ResourceManager(make_map()), cycle=Cycle(day_seconds=240,
                       start_hour=6,sunrise=7,sunset=17,twilight_hours=2))
         levels = [world.clock.daylight]
         for _ in range(40):
@@ -130,7 +130,7 @@ class SimulationTests(unittest.TestCase):
 
     def test_seeded_weather(self):
         def history(seed):
-            world = World(ResourceManager(make_map()),cycle=Cycle(seed=seed,weather_seconds=5))
+            world = World.demo(ResourceManager(make_map()),cycle=Cycle(seed=seed,weather_seconds=5))
             world.update(60)
             return [(e.tick,e.text) for e in world.events if e.action=="weather"]
         events = history(41)
@@ -154,5 +154,5 @@ class SimulationTests(unittest.TestCase):
             states.append((panel.world.clock.running,panel.resources.at((2,15)).quantity,
                            bool(panel.world.entities["E1"].movement.path)))
         with patch.object(pg.event,"get",side_effect=frames), patch.object(main.Panel,"draw",inspect):
-            main.main()
+            main.main(population="demo")
         self.assertEqual(states,[(False,3,False),(True,3,False)])

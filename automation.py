@@ -7,7 +7,9 @@ from navigation import DIRECTIONS, manhattan, neighbors
 MANUAL = "MANUAL"
 BASIC_AUTO = "BASIC_AUTO"
 EXTERNAL_AGENT = "EXTERNAL_AGENT"
-MODES = {MANUAL:"Manual", BASIC_AUTO:"Basic Auto", EXTERNAL_AGENT:"External (off)"}
+UNASSIGNED = "UNASSIGNED"
+MODES = {MANUAL:"Manual", BASIC_AUTO:"Basic Auto", EXTERNAL_AGENT:"External",
+         UNASSIGNED:"Unassigned"}
 IDLE, FOOD, WATER, REST, EXPLORE = "Idle", "Seeking Food", "Seeking Water", "Resting", "Exploring"
 EDIBLE = ("Apple", "Grain", "Berry")
 
