@@ -24,6 +24,7 @@ class Registration:
     failures: int = 0
     sites: dict = field(default_factory=dict)
     inference_ms: float = 0
+    outbox: dict = field(default_factory=dict)
 
     def __post_init__(self):
         if not all(isinstance(v,str) and v.strip() for v in
@@ -33,6 +34,7 @@ class Registration:
             raise ValueError("Invalid controller configuration")
         self.status = "Connecting" if self.active else "Inactive"
         self.error = ""
+        self.confirmed = bool(self.outbox and "feedback" in self.outbox)
 
     def record(self):
         return asdict(self)
@@ -67,8 +69,12 @@ def new_world(population="llama", cycle=None, factory=World):
     if population == "demo":
         return factory.demo(resources, cycle=cycle)
     world = factory(resources, cycle=cycle)
-    if population == "llama" and not world.entities:
-        bind(world, Registration("agent_2", "Indrajeet", "L1", "indarjeet", "llama3.2:1b"), (3,15))
-    elif population not in ("empty","llama"):
+    if population not in ("empty","qwen","llama","duo"):
         raise ValueError("Unknown population")
+    if world.entities:
+        return world
+    if population in ("qwen","duo"):
+        bind(world, Registration("agent_1", "Shivmurti", "Q1", "shivmurti", "qwen2.5:1.5b"), (5,12))
+    if population in ("llama","duo"):
+        bind(world, Registration("agent_2", "Indrajeet", "L1", "indarjeet", "llama3.2:1b"), (3,15))
     return world

@@ -29,7 +29,7 @@ def connect(name):
     return psycopg.connect(dbname=name, host=os.getenv("PGHOST", "127.0.0.1"),
                            port=os.getenv("PGPORT", "5433"), autocommit=True,
                            connect_timeout=int(os.getenv("PGCONNECT_TIMEOUT", "5")),
-                           options="-c statement_timeout=10000 -c lock_timeout=3000")
+                           options="-c statement_timeout=4500 -c lock_timeout=3000 -c transaction_timeout=5000 -c synchronous_commit=on")
 
 
 def setup():
@@ -182,6 +182,9 @@ class Store:
         if i:
             self.recoveries += 1
             print("Checkpoint confirmed after reconnect",number,file=sys.stderr)
+        # Only release outcomes included in a confirmed world checkpoint.
+        for agent in self.world.agents.values():
+            agent.confirmed = "feedback" in agent.outbox
         self.commit = self.attempt
         self.last_log = number
         self.pending.clear()

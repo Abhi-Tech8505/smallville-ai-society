@@ -12,7 +12,10 @@ def legal(world, entity):
     if not world.clock.running or entity.incapacitated or entity.movement.path:
         return []
     if entity.resting:
-        return [dict(action="rest", target="wake")]
+        choices = [dict(action="rest", target="wake")]
+        if entity.owner and entity.owner.provider == "shivmurti":
+            choices.append(dict(action="wait"))
+        return choices
     actions = [dict(action="move", target=list(p)) for p in world.walkable_neighbors(entity.id)]
     if entity.energy < world.rules.maximum or not actions:
         actions.append(dict(action="rest", target="start"))
@@ -30,6 +33,8 @@ def legal(world, entity):
         if manhattan(pos,entity.position)==1 and not other.resting and not other.movement.path:
             actions.extend(dict(action="share",target=key,item=item)
                            for item,n in entity.inventory.items() if n)
+    if entity.owner and entity.owner.provider == "shivmurti":
+        actions.append(dict(action="wait"))
     return actions
 
 
@@ -78,6 +83,9 @@ def observe(world, agent):
                 request_id=uuid4().hex, timestamp=time(), tick=world.clock.tick,
                 position=list(entity.position), inventory=view["inventory"],
                 survival=view["survival"], maximum=world.rules.maximum,
+                survival_effects={"food":{"Apple":world.rules.apple,"Berry":world.rules.berry,
+                                          "Grain":world.rules.grain},
+                                  "water":world.rules.water},
                 terrain=terrain, resources=[asdict(r) for r in view["resources"]],
                 reachable=view["walkable"], visible=view["entities"],
                 messages=list(entity.inbox)[-3:], moving=bool(entity.movement.path),
@@ -120,6 +128,9 @@ def execute(world, agent, obs, request, age):
         target = tuple(target)
     if cmd not in obs["legal"] or ("message" in request and action!="talk"):
         return fail("Action or target was not offered")
+    if action=="wait":
+        world._completed.add(rid)
+        return dict(success=True,reason="Waited")
     if action in ("collect","drink"):
         reason = world.resource_reason(entity.id,action,target)
         if reason:

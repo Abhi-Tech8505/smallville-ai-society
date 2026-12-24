@@ -247,7 +247,7 @@ class Panel:
                 self.text(f"OK {a.successes}",1096,590,12,MINT,target=screen)
                 self.text(f"Failed {a.failures}",1256,590,12,"#ffba86",True,screen)
                 self.text(rows[-1][:38],984,608,14,MUTED,target=screen)
-            self.text("V   Events     I   Inventory",984,630,12,WATER,target=screen)
+            self.text("N Next   V Events   I Items",984,630,12,WATER,target=screen)
             self.text(f"{a.inference_ms:.0f} ms",1256,630,12,MUTED,True,screen)
 
     def draw(self,screen,grid,selected,lines,movement,overlay):
@@ -279,8 +279,10 @@ class Panel:
             a = entity.owner
             roster = list(self.world.agents.values())
             i = roster.index(a)
-            self.text(f"AGENTS   {i+1}/{len(roster)}   " + "   ".join(
-                r.name[:10] for r in roster[i:i+3]),984,311,12,GOLD,target=screen)
+            for index,other in enumerate((roster[i:]+roster[:i])[:2]):
+                x = 984 + index*140
+                self.text(other.name[:10],x,311,12,GOLD if other is a else WHITE,target=screen)
+                self.text(other.status,x+133,311,12,MINT if not other.error else "#ff877a",True,screen)
             if self.show_controls:
                 screen.fill("#191c23",(WIDTH,328,320,78))
                 for n,(title,value) in enumerate([("Goal",entity.control.goal),

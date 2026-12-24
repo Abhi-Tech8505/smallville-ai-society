@@ -65,6 +65,13 @@ class Database:
                 connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
             register_vector(connection)
             with connection.transaction():
+                connection.execute("""
+                    CREATE TABLE IF NOT EXISTS world_receipts (
+                        request_id text PRIMARY KEY,
+                        agent_id text NOT NULL CHECK(agent_id='agent_2'),
+                        recorded_at timestamptz NOT NULL DEFAULT now()
+                    )
+                """)
                 connection.execute(
                     """
                     CREATE TABLE IF NOT EXISTS state (
@@ -106,6 +113,15 @@ class Database:
         inserted_ids: list[int] = []
         with self.connect() as connection:
             with connection.transaction():
+                if state.get("request_id"):
+                    inserted = connection.execute(
+                        "INSERT INTO world_receipts(request_id,agent_id) VALUES(%s,%s) "
+                        "ON CONFLICT DO NOTHING RETURNING request_id",
+                        (state["request_id"],AGENT_ID)).fetchone()
+                    if not inserted:
+                        self.memory_count = connection.execute(
+                            "SELECT count(*) FROM memories WHERE agent_id=%s",(AGENT_ID,)).fetchone()[0]
+                        return []
                 connection.execute(
                     """
                     INSERT INTO state (agent_id, updated_at, state)

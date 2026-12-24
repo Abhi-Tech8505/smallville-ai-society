@@ -38,7 +38,7 @@ def serve(run, test=False, seconds=None, pause_at=None, resume_at=None, auto=(),
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run",default="default")
-    parser.add_argument("--population", choices=("llama","demo","empty"),default="llama")
+    parser.add_argument("--population", choices=("duo","qwen","llama","demo","empty"),default="duo")
     parser.add_argument("--test",action="store_true")
     parser.add_argument("--seconds",type=int)
     parser.add_argument("--pause-at",type=float)

@@ -328,7 +328,7 @@ def launch():
     parser.add_argument("--run", default="default")
     parser.add_argument("--test", action="store_true")
     parser.add_argument("--offline", action="store_true")
-    parser.add_argument("--population", choices=("llama","empty","demo"), default="llama")
+    parser.add_argument("--population", choices=("duo","qwen","llama","empty","demo"), default="duo")
     args = parser.parse_args()
     if args.offline:
         main(population=args.population)

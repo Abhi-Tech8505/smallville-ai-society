@@ -2,9 +2,69 @@
 
 A local Python 3.12 world simulation with an optional Pygame window and PostgreSQL recovery. The 30 × 20 map uses 32 px tiles inside a 1280 × 688 logical window.
 
+## Phase 4 local Qwen and Llama
+
+Fresh GUI and headless CLI runs default to `--population duo`. Shivmurti
+(`agent_1`, Q1, qwen2.5:1.5b) and Indrajeet (`agent_2`, L1, llama3.2:1b)
+have separate external controllers. Existing saved runs keep their population.
+Choose a new run ID for a two-agent world. Use `--population qwen` or
+`--population llama` to isolate a provider.
+
+![Two registered agents in Smallville](phase4_duo.png)
+
+Complete the world and Llama setup below. For Qwen, use the imported Starsh
+runtime from revision `b778261` under `agents/shivmurti/starsh_ai`. Its README
+describes the upstream standalone world. For Smallville use the following
+PowerShell commands from the world root. Use a new database with pgvector
+available, owned by a dedicated role with schema creation privileges.
+Install the vector extension as administrator first if necessary.
+
+```powershell
+py -3.12 -m venv agents\shivmurti\.venv
+agents\shivmurti\.venv\Scripts\python.exe -m pip install -r agents\shivmurti\starsh_ai\requirements.txt
+ollama pull qwen2.5:1.5b
+# Example for a local PostgreSQL server with a provisioned qwen_role
+createdb -h localhost -p 5432 -U postgres -O qwen_role phase4_qwen
+psql -h localhost -p 5432 -U postgres -d phase4_qwen -c "CREATE EXTENSION IF NOT EXISTS vector"
+$cred = Get-Credential -UserName qwen_role -Message "Private Qwen database"
+$env:QWEN_DATABASE_URL = "postgresql://qwen_role:$([uri]::EscapeDataString($cred.GetNetworkCredential().Password))@localhost:5432/phase4_qwen"
+.\.venv\Scripts\python.exe main.py --population duo --run first-duo
+.\.venv\Scripts\python.exe headless.py --population duo --run first-duo --seconds 60
+```
+
+Close the GUI before resuming the same run in headless mode. Keep credentials
+in the environment or ignored world .env. Use separate private databases per
+experiment to avoid sharing history across runs. N or number keys select
+the monitored character. V toggles the event log and decisions. I cycles items.
+
+Each worker uses its own interpreter and communicates with the controller via
+JSON lines. Qwen's planner ranks needs, and Ollama selects one of the current
+legal actions using constrained JSON. No model has a direct world connection.
+The world revalidates identity, age, inventory, routes and stock. A wait consumes
+only a request ID. Movement finishes on arrival or interruption. The Qwen
+worker initializes its private schema on connection and records confirmed
+outcomes, observations, plans, embedded facts and periodic or failure reflections.
+World checkpoints hold undelivered results until acknowledged. After interruption
+only feedback is redelivered, keyed by the original request. Pending actions
+from the upstream standalone runner require manual reconciliation in that
+world before using its database. Prefer a fresh private database.
+Offline mode skips durable world checkpoints but still uses the model databases.
+
+Run the world tests with `python -m unittest discover` in the world environment.
+For Qwen use the following from the root. Set TEST_DATABASE_URL only to an
+isolated fourth database for the upstream database tests.
+
+```powershell
+Push-Location agents\shivmurti
+$env:PYTHONPATH = "$PWD;$PWD\starsh_ai"
+.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider
+Remove-Item Env:PYTHONPATH
+Pop-Location
+```
+
 ## Phase 3 local Llama controller
 
-New normal sessions register Indrajeet alone (`agent_2` mapped to `L1`). Existing run IDs
+The explicit llama population registers Indrajeet alone (`agent_2` mapped to `L1`). Existing run IDs
 restore their saved population and control modes. Use a fresh run ID to try Llama.
 No migrations or automatic conversions of saved characters are necessary.
 
@@ -38,9 +98,9 @@ $env:DB_PORT = "5432"
 $env:DB_NAME = "phase3_llama"
 $env:DB_USER = "agent_role"
 $env:DB_PASSWORD = (Get-Credential -UserName $env:DB_USER -Message "Private database").GetNetworkCredential().Password
-.\.venv\Scripts\python.exe main.py --run llama-first
+.\.venv\Scripts\python.exe main.py --population llama --run llama-first
 # Resume the same run after closing the window
-.\.venv\Scripts\python.exe headless.py --run llama-first --seconds 60
+.\.venv\Scripts\python.exe headless.py --population llama --run llama-first --seconds 60
 # Other populations, selected only on first creation
 .\.venv\Scripts\python.exe main.py --population empty --run empty-first
 .\.venv\Scripts\python.exe main.py --population demo --run demo-first

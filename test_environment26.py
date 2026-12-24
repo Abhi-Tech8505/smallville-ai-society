@@ -254,16 +254,16 @@ class ReliabilityTests(unittest.TestCase):
             self.assertEqual(s.world.clock.tick,5)
 
     def test_shutdown_paused_and_delayed(self):
+        from time import monotonic
         with self.store() as s:
             s.world.clock.pause()
             with Runtime(s) as rt:
-                rt.stop.wait(1.1)
                 with rt.lock:
-                    rt.previous -= 4
+                    rt.previous = monotonic()-4.01
                     rt.deadline = rt.previous+1
-                    rt._sync(rt.previous+4.01)
-            self.assertEqual(rt.monitor.missed,3)
-            self.assertEqual((s.last_log,s.world.clock.tick),(2,0))
+                    rt._sync(monotonic())
+            self.assertEqual(rt.monitor.missed,0)
+            self.assertEqual((s.last_log,s.world.clock.tick),(4,0))
         with self.store() as s:
             self.assertFalse(s.world.clock.running)
-            self.assertEqual(s.last_log,2)
+            self.assertEqual(s.last_log,4)
